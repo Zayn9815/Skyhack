@@ -1,1 +1,2401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Floating Turquoise Shack — 3D Layered World</title>
+  <style>
+    /* ==========================================================================
+       FLOATING TURQUOISE SHACK — PAINTERLY 3D LAYERED WORLD (PURE CSS)
+       ========================================================================== */
+    :root {
+      --rx: 1.4deg;
+      --ry: -2.2deg;
+      --mx: 0;
+      --my: 0;
+      --theme-duration: 1.5s;
+      --theme-ease: cubic-bezier(0.4, 0, 0.2, 1);
+      --bob-duration: 6.8s;
+    }
 
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      position: relative;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      background-color: #0b638a;
+      color: #f4feff;
+      transition: background-color var(--theme-duration) var(--theme-ease);
+    }
+
+    body.night-mode {
+      background-color: #041122;
+    }
+
+    /* Seamless Sky-to-Horizon-to-Water Gradient (Day) */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 68% 45% at 32% 18%, rgba(255, 249, 224, 0.24) 0%, transparent 62%),
+        radial-gradient(ellipse 95% 28% at 50% 72%, rgba(188, 252, 248, 0.42) 0%, rgba(126, 232, 236, 0.14) 55%, transparent 82%),
+        linear-gradient(
+          180deg,
+          #07537c 0%,
+          #0d6f98 18%,
+          #1d92b4 36%,
+          #44bcd2 54%,
+          #83e1e6 68%,
+          #a8f0ee 74%,
+          #66cdd9 80%,
+          #2a9db6 90%,
+          #167894 100%
+        );
+      opacity: 1;
+      will-change: opacity;
+      transition: opacity var(--theme-duration) var(--theme-ease);
+    }
+
+    /* Seamless Sky-to-Horizon-to-Water Gradient (Night) */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 55% 38% at 72% 16%, rgba(130, 212, 248, 0.14) 0%, transparent 65%),
+        radial-gradient(ellipse 95% 28% at 50% 73%, rgba(24, 118, 146, 0.34) 0%, transparent 78%),
+        linear-gradient(
+          180deg,
+          #030d1c 0%,
+          #061a32 22%,
+          #0a2c4a 46%,
+          #114563 68%,
+          #134d68 74%,
+          #0a3048 82%,
+          #051b2d 92%,
+          #030f1c 100%
+        );
+      opacity: 0;
+      will-change: opacity;
+      transition: opacity var(--theme-duration) var(--theme-ease);
+    }
+
+    body.night-mode::before { opacity: 0; }
+    body.night-mode::after { opacity: 1; }
+
+    /* ==========================================================================
+       FULL-BLEED 3D SKY & CLOUD BACKDROP (EDGE-TO-EDGE ON ANY SCREEN)
+       ========================================================================== */
+    #sky-backdrop {
+      position: fixed;
+      inset: -4%;
+      z-index: 2;
+      pointer-events: none;
+      overflow: hidden;
+      perspective: 1400px;
+      transform-style: preserve-3d;
+    }
+
+    .sky-cloud-layer {
+      position: absolute;
+      inset: 0;
+      will-change: transform, filter;
+      transition: filter var(--theme-duration) var(--theme-ease);
+    }
+
+    .sky-cloud-layer > svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #layer-far-clouds {
+      --px: -26px;
+      --py: -14px;
+      transform: translate3d(calc(var(--mx) * var(--px)), calc(var(--my) * var(--py)), 0) scale(1.06);
+    }
+
+    #layer-near-clouds {
+      --px: -16px;
+      --py: -9px;
+      transform: translate3d(calc(var(--mx) * var(--px)), calc(var(--my) * var(--py)), 0) scale(1.03);
+    }
+
+    body.night-mode #layer-far-clouds {
+      filter: brightness(0.28) saturate(0.85) contrast(1.12) hue-rotate(-14deg);
+    }
+
+    body.night-mode #layer-near-clouds {
+      filter: brightness(0.35) saturate(0.92) contrast(1.08) hue-rotate(-12deg);
+    }
+
+    /* Subtle Night Starfield */
+    #starfield {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 1.8s var(--theme-ease);
+    }
+
+    body.night-mode #starfield {
+      opacity: 0.9;
+    }
+
+    /* ==========================================================================
+       HTML5 CANVAS: WATER REFLECTION, RIPPLES, DUST MOTES & FIREFLIES
+       ========================================================================== */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    /* ==========================================================================
+       CENTERED 3D HERO STAGE (PLATFORM, STILTS, SHACK, TREE, PLANTS)
+       ========================================================================== */
+    #scene-viewport {
+      position: relative;
+      z-index: 10;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 1400px;
+      perspective-origin: 50% 50%;
+      overflow: hidden;
+    }
+
+    #scene-3d {
+      position: relative;
+      width: min(96vw, calc(96dvh * 1200 / 1400));
+      aspect-ratio: 1200 / 1400;
+      transform-style: preserve-3d;
+      will-change: transform;
+      transform: rotateX(var(--rx)) rotateY(var(--ry));
+    }
+
+    .depth-layer {
+      position: absolute;
+      inset: 0;
+      transform-style: preserve-3d;
+      will-change: transform, filter;
+      pointer-events: none;
+      --depth-z: 0px;
+      --depth-scale: 1;
+      --px: 0px;
+      --py: 0px;
+      transform: translate3d(
+          calc(var(--mx) * var(--px)),
+          calc(var(--my) * var(--py)),
+          var(--depth-z)
+        )
+        scale(var(--depth-scale));
+      transition: filter var(--theme-duration) var(--theme-ease);
+    }
+
+    .depth-layer > svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+
+    #layer-platform {
+      --depth-z: -12px;
+      --px: -2px;
+      --py: -1.2px;
+      z-index: 3;
+      animation: bob-world var(--bob-duration) ease-in-out infinite;
+    }
+
+    #layer-underdeck {
+      --depth-z: 6px;
+      --px: 3px;
+      --py: 2px;
+      z-index: 4;
+      animation: bob-world var(--bob-duration) ease-in-out infinite;
+    }
+
+    #layer-tree {
+      --depth-z: 16px;
+      --px: 6px;
+      --py: 3.5px;
+      z-index: 5;
+      animation: bob-world var(--bob-duration) ease-in-out infinite;
+    }
+
+    #layer-shack {
+      --depth-z: 26px;
+      --px: 9px;
+      --py: 5px;
+      z-index: 6;
+      animation: bob-world var(--bob-duration) ease-in-out infinite;
+    }
+
+    #layer-rigging-rooftop {
+      --depth-z: 42px;
+      --px: 14px;
+      --py: 8px;
+      z-index: 7;
+      animation: bob-world var(--bob-duration) ease-in-out infinite;
+    }
+
+    #layer-plants {
+      --depth-z: 54px;
+      --px: 18px;
+      --py: 10px;
+      z-index: 8;
+      animation: bob-world var(--bob-duration) ease-in-out infinite;
+    }
+
+    /* Night Mode Color Grading & Luminous Accents */
+    body.night-mode #layer-platform,
+    body.night-mode #layer-underdeck,
+    body.night-mode #layer-shack,
+    body.night-mode #layer-tree,
+    body.night-mode #layer-rigging-rooftop,
+    body.night-mode #layer-plants {
+      filter: brightness(0.54) saturate(1.16) contrast(1.08) hue-rotate(-10deg);
+    }
+
+    .window-glow {
+      opacity: 0.94;
+      transition: opacity 1.2s var(--theme-ease), filter 1.2s var(--theme-ease);
+    }
+
+    body.night-mode .window-glow {
+      opacity: 1;
+      filter: brightness(1.85) saturate(1.38)
+        drop-shadow(0 0 14px rgba(255, 186, 82, 0.95))
+        drop-shadow(0 0 32px rgba(255, 138, 38, 0.78));
+      animation: window-warm-flicker 5.4s ease-in-out infinite;
+    }
+
+    .bulb-glow-warm {
+      opacity: 0.24;
+      transform-box: fill-box;
+      transform-origin: center center;
+      transition: opacity 1.1s var(--theme-ease), filter 1.1s var(--theme-ease);
+    }
+
+    body.night-mode .bulb-glow-warm {
+      opacity: 1;
+      filter: brightness(1.75)
+        drop-shadow(0 0 6px #fff0c2)
+        drop-shadow(0 0 16px #ffb84d)
+        drop-shadow(0 0 34px rgba(255, 176, 62, 0.72));
+      animation: pulse-warm-glow 3.4s ease-in-out infinite;
+    }
+
+    .bulb-glow-teal {
+      opacity: 0.2;
+      transform-box: fill-box;
+      transform-origin: center center;
+      transition: opacity 1.1s var(--theme-ease), filter 1.1s var(--theme-ease);
+    }
+
+    body.night-mode .bulb-glow-teal {
+      opacity: 1;
+      filter: brightness(1.8)
+        drop-shadow(0 0 6px #d2fff8)
+        drop-shadow(0 0 18px #2affdf)
+        drop-shadow(0 0 36px rgba(42, 255, 223, 0.68));
+      animation: pulse-teal-glow 4.1s ease-in-out infinite;
+    }
+
+    /* Atmospheric Golden-Hour / Moonlit Haze */
+    #atmosphere-haze {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    #atmosphere-haze::before {
+      content: "";
+      position: absolute;
+      inset: -6%;
+      background:
+        radial-gradient(ellipse 56% 42% at 28% 20%, rgba(255, 240, 190, 0.24) 0%, transparent 70%),
+        radial-gradient(ellipse 90% 24% at 50% 73%, rgba(220, 255, 252, 0.22) 0%, transparent 72%);
+      mix-blend-mode: screen;
+      opacity: 0.9;
+      transition: opacity var(--theme-duration) var(--theme-ease);
+    }
+
+    #atmosphere-haze::after {
+      content: "";
+      position: absolute;
+      inset: -6%;
+      background:
+        radial-gradient(ellipse 52% 40% at 74% 18%, rgba(140, 220, 255, 0.14) 0%, transparent 72%),
+        radial-gradient(ellipse 88% 26% at 50% 75%, rgba(42, 255, 223, 0.1) 0%, transparent 76%);
+      mix-blend-mode: screen;
+      opacity: 0;
+      transition: opacity var(--theme-duration) var(--theme-ease);
+    }
+
+    body.night-mode #atmosphere-haze::before { opacity: 0; }
+    body.night-mode #atmosphere-haze::after { opacity: 1; }
+
+    /* ==========================================================================
+       KEYFRAMES & ORGANIC MOTION
+       ========================================================================== */
+    .cloud-drift-slow {
+      will-change: transform;
+      animation: cloud-drift-slow 62s ease-in-out infinite;
+    }
+
+    .cloud-drift-med {
+      will-change: transform;
+      animation: cloud-drift-med 38s ease-in-out infinite;
+    }
+
+    .canopy-sway-1, .canopy-sway-2, .canopy-sway-3, .canopy-sway-4, .plant-sway {
+      transform-box: fill-box;
+      transform-origin: bottom center;
+      will-change: transform;
+    }
+
+    .canopy-sway-1 { animation: canopy-sway-a 5.6s ease-in-out -0.5s infinite; }
+    .canopy-sway-2 { animation: canopy-sway-b 6.4s ease-in-out -1.9s infinite; }
+    .canopy-sway-3 { animation: canopy-sway-a 7.1s ease-in-out -3.4s infinite; }
+    .canopy-sway-4 { animation: canopy-sway-b 5.1s ease-in-out -1.2s infinite; }
+    .plant-sway { animation: plant-sway 4.5s ease-in-out -0.8s infinite; }
+
+    .swing-gentle, .swing-bottle, .swing-sign {
+      transform-box: fill-box;
+      transform-origin: top center;
+      will-change: transform;
+    }
+
+    .swing-gentle { animation: swing-gentle 5.4s ease-in-out -0.7s infinite; }
+    .swing-bottle { animation: swing-bottle 4.1s ease-in-out -1.8s infinite; }
+    .swing-sign { animation: swing-sign 3.7s ease-in-out -0.4s infinite; }
+
+    .weather-vane {
+      transform-box: fill-box;
+      transform-origin: center center;
+      will-change: transform;
+      animation: weather-vane 9.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    }
+
+    .solar-glint {
+      will-change: transform, opacity;
+      opacity: 0;
+      animation: solar-glint 7.2s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+    }
+
+    body.night-mode .solar-glint {
+      opacity: 0;
+      animation-play-state: paused;
+    }
+
+    @keyframes bob-world {
+      0%, 100% {
+        transform: translate3d(
+            calc(var(--mx) * var(--px)),
+            calc(var(--my) * var(--py) - 3px),
+            var(--depth-z)
+          ) rotate(-0.22deg) scale(var(--depth-scale));
+      }
+      50% {
+        transform: translate3d(
+            calc(var(--mx) * var(--px)),
+            calc(var(--my) * var(--py) + 3px),
+            var(--depth-z)
+          ) rotate(0.22deg) scale(var(--depth-scale));
+      }
+    }
+
+    @keyframes cloud-drift-slow {
+      0%, 100% { transform: translate3d(-2.2%, 0, 0); }
+      50% { transform: translate3d(2.2%, -0.4%, 0); }
+    }
+
+    @keyframes cloud-drift-med {
+      0%, 100% { transform: translate3d(-3.6%, 0, 0); }
+      50% { transform: translate3d(3.6%, 0.5%, 0); }
+    }
+
+    @keyframes canopy-sway-a {
+      0%, 100% { transform: rotate(-1.35deg) translate3d(-1px, 0, 0); }
+      50% { transform: rotate(1.55deg) translate3d(1.5px, -0.5px, 0); }
+    }
+
+    @keyframes canopy-sway-b {
+      0%, 100% { transform: rotate(1.2deg) translate3d(1px, 0, 0); }
+      45% { transform: rotate(-1.7deg) translate3d(-1.5px, 0.5px, 0); }
+    }
+
+    @keyframes plant-sway {
+      0%, 100% { transform: rotate(-1.9deg) skewX(-0.6deg); }
+      50% { transform: rotate(2.1deg) skewX(0.7deg); }
+    }
+
+    @keyframes swing-gentle {
+      0%, 100% { transform: rotate(-1.8deg); }
+      50% { transform: rotate(1.8deg); }
+    }
+
+    @keyframes swing-bottle {
+      0%, 100% { transform: rotate(-3.2deg); }
+      50% { transform: rotate(3.4deg); }
+    }
+
+    @keyframes swing-sign {
+      0%, 100% { transform: rotate(-4.2deg) skewY(-0.6deg); }
+      35% { transform: rotate(2.8deg) skewY(0.5deg); }
+      65% { transform: rotate(-1.5deg) skewY(-0.3deg); }
+      85% { transform: rotate(3.5deg) skewY(0.6deg); }
+    }
+
+    @keyframes weather-vane {
+      0%, 18% { transform: rotateY(0deg) rotate(0deg); }
+      32% { transform: rotateY(28deg) rotate(2.5deg); }
+      48%, 56% { transform: rotateY(20deg) rotate(1.2deg); }
+      72% { transform: rotateY(-32deg) rotate(-2.5deg); }
+      86%, 100% { transform: rotateY(0deg) rotate(0deg); }
+    }
+
+    @keyframes solar-glint {
+      0%, 66% { transform: translate3d(-145px, 0, 0); opacity: 0; }
+      74% { opacity: 0.78; }
+      88% { transform: translate3d(155px, 0, 0); opacity: 0; }
+      100% { transform: translate3d(155px, 0, 0); opacity: 0; }
+    }
+
+    @keyframes window-warm-flicker {
+      0%, 100% { opacity: 0.96; }
+      40% { opacity: 1; }
+      70% { opacity: 0.91; }
+    }
+
+    @keyframes pulse-warm-glow {
+      0%, 100% { opacity: 0.84; transform: scale(0.96); }
+      50% { opacity: 1; transform: scale(1.07); }
+    }
+
+    @keyframes pulse-teal-glow {
+      0%, 100% { opacity: 0.8; transform: scale(0.95); }
+      50% { opacity: 1; transform: scale(1.09); }
+    }
+
+    /* ==========================================================================
+       FLOATING GLASSMORPHIC UI CONTROLS
+       ========================================================================== */
+    #day-night-btn {
+      position: fixed;
+      top: max(18px, env(safe-area-inset-top, 18px));
+      right: max(18px, env(safe-area-inset-right, 18px));
+      z-index: 100;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-width: 46px;
+      height: 46px;
+      padding: 0 15px;
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      color: #f4feff;
+      backdrop-filter: blur(14px) saturate(150%);
+      -webkit-backdrop-filter: blur(14px) saturate(150%);
+      box-shadow: 0 8px 24px rgba(5, 42, 62, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+      font-size: 0.82rem;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      pointer-events: auto;
+      outline: none;
+      transition: background-color 0.35s, border-color 0.35s, box-shadow 0.35s, transform 0.22s;
+    }
+
+    #day-night-btn:hover {
+      background: rgba(255, 255, 255, 0.3);
+      transform: translateY(-1px) scale(1.03);
+    }
+
+    #day-night-btn:active { transform: translateY(0) scale(0.97); }
+    #day-night-btn:focus-visible { box-shadow: 0 0 0 3px rgba(158, 240, 236, 0.75); }
+
+    body.night-mode #day-night-btn {
+      background: rgba(10, 32, 54, 0.52);
+      border-color: rgba(114, 229, 232, 0.3);
+      color: #d8f8ff;
+      box-shadow: 0 8px 26px rgba(0, 8, 18, 0.5), 0 0 18px rgba(42, 255, 223, 0.14);
+    }
+
+    #day-night-btn svg {
+      width: 19px;
+      height: 19px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.35s;
+    }
+
+    #day-night-btn .icon-sun { opacity: 1; transform: rotate(0deg) scale(1); }
+    #day-night-btn .icon-moon { position: absolute; opacity: 0; transform: rotate(-75deg) scale(0.5); }
+    body.night-mode #day-night-btn .icon-sun { position: absolute; opacity: 0; transform: rotate(75deg) scale(0.5); }
+    body.night-mode #day-night-btn .icon-moon { position: static; opacity: 1; transform: rotate(0deg) scale(1); }
+
+    #interaction-hint {
+      position: fixed;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom, 18px));
+      z-index: 90;
+      transform: translate3d(-50%, 0, 0);
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(8, 56, 78, 0.28);
+      color: rgba(244, 254, 255, 0.9);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-size: 0.74rem;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0.88;
+      transition: opacity 0.65s var(--theme-ease), transform 0.65s var(--theme-ease);
+    }
+
+    body.has-interacted #interaction-hint {
+      opacity: 0;
+      transform: translate3d(-50%, 8px, 0);
+    }
+
+    @media (max-width: 640px) {
+      #scene-viewport { perspective: 1100px; }
+      #day-night-btn { top: 14px; right: 14px; height: 42px; padding: 0 12px; font-size: 0.75rem; }
+      #interaction-hint { bottom: 14px; font-size: 0.68rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .cloud-drift-slow, .cloud-drift-med, .canopy-sway-1, .canopy-sway-2,
+      .canopy-sway-3, .canopy-sway-4, .plant-sway, .swing-gentle,
+      .swing-bottle, .swing-sign, .weather-vane, .solar-glint,
+      #layer-platform, #layer-underdeck, #layer-shack, #layer-tree,
+      #layer-rigging-rooftop, #layer-plants,
+      body.night-mode .window-glow, body.night-mode .bulb-glow-warm, body.night-mode .bulb-glow-teal {
+        animation: none !important;
+        animation-play-state: paused !important;
+      }
+      #scene-3d { transform: rotateX(1.4deg) rotateY(-2.2deg); }
+      .depth-layer { transform: translate3d(0, 0, var(--depth-z)) scale(var(--depth-scale)); }
+    }
+  </style>
+</head>
+<body>
+  <!-- Shared Hidden SVG Filters & Textures -->
+  <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+    <defs id="master-defs">
+      <!-- Painterly Cloud Displacement & Softness -->
+      <filter id="cloud-fluff" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.009 0.013" numOctaves="4" seed="29" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="34" xChannelSelector="R" yChannelSelector="G" result="d" />
+        <feGaussianBlur in="d" stdDeviation="6" />
+      </filter>
+      <filter id="cloud-soft" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.008 0.011" numOctaves="3" seed="11" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="20" xChannelSelector="R" yChannelSelector="G" result="d" />
+        <feGaussianBlur in="d" stdDeviation="8" />
+      </filter>
+
+      <!-- Subtle Wood Grain & Weathered Paint Filter -->
+      <filter id="wood-grain" x="-4%" y="-4%" width="108%" height="108%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.02 0.22" numOctaves="3" seed="7" result="g" />
+        <feColorMatrix type="matrix" in="g" result="gt"
+          values="0.22 0 0 0 0.72  0 0.22 0 0 0.72  0 0 0.22 0 0.72  0 0 0 1 0" />
+        <feBlend in="SourceGraphic" in2="gt" mode="multiply" result="wb" />
+        <feComposite in="wb" in2="SourceAlpha" operator="in" />
+      </filter>
+
+      <!-- Painterly Cloud Gradients -->
+      <radialGradient id="cloud-lit" cx="38%" cy="24%" r="72%">
+        <stop offset="0%" stop-color="#fffef9" stop-opacity="0.98" />
+        <stop offset="38%" stop-color="#effcf9" stop-opacity="0.94" />
+        <stop offset="72%" stop-color="#c3eff2" stop-opacity="0.82" />
+        <stop offset="100%" stop-color="#7fd6e2" stop-opacity="0" />
+      </radialGradient>
+      <linearGradient id="cloud-mid" x1="20%" y1="0%" x2="80%" y2="100%">
+        <stop offset="0%" stop-color="#eafbf9" stop-opacity="0.95" />
+        <stop offset="38%" stop-color="#b4e8ee" stop-opacity="0.92" />
+        <stop offset="76%" stop-color="#60bbd2" stop-opacity="0.86" />
+        <stop offset="100%" stop-color="#2c84ab" stop-opacity="0.65" />
+      </linearGradient>
+      <linearGradient id="cloud-shadow" x1="25%" y1="0%" x2="65%" y2="100%">
+        <stop offset="0%" stop-color="#7bcce0" stop-opacity="0.82" />
+        <stop offset="50%" stop-color="#3c93b8" stop-opacity="0.84" />
+        <stop offset="100%" stop-color="#14537a" stop-opacity="0.58" />
+      </linearGradient>
+      <radialGradient id="cloud-aqua-bounce" cx="50%" cy="80%" r="65%">
+        <stop offset="0%" stop-color="#84f7f2" stop-opacity="0.84" />
+        <stop offset="50%" stop-color="#48d6de" stop-opacity="0.48" />
+        <stop offset="100%" stop-color="#2496b5" stop-opacity="0" />
+      </radialGradient>
+      <linearGradient id="mountain-body" x1="25%" y1="0%" x2="75%" y2="100%">
+        <stop offset="0%" stop-color="#388bb3" stop-opacity="0.68" />
+        <stop offset="52%" stop-color="#24749f" stop-opacity="0.56" />
+        <stop offset="100%" stop-color="#7bd6e3" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="mountain-ridge" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#e8fcfc" stop-opacity="0.78" />
+        <stop offset="55%" stop-color="#8ad8e8" stop-opacity="0.4" />
+        <stop offset="100%" stop-color="#489ec2" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <!-- Subtle Night Starfield (Populated via JS) -->
+  <svg id="starfield" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+
+  <!-- FULL-BLEED WIDESCREEN CLOUD LAYERS (ZERO CLIPPING ON ANY SCREEN) -->
+  <div id="sky-backdrop" aria-hidden="true">
+    <!-- Far Clouds & Distant Mountain -->
+    <div id="layer-far-clouds" class="sky-cloud-layer">
+      <svg viewBox="0 0 2400 1400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <!-- High Wispy Top-Left Cloud -->
+        <g class="cloud-drift-slow" filter="url(#cloud-soft)" opacity="0.82">
+          <path d="M520,104 C568,72 630,52 695,62 C735,68 764,48 818,64 C866,78 898,108 935,124 C956,134 958,158 932,168 C896,182 848,172 802,188 C754,204 696,214 636,192 C588,174 548,154 514,144 C488,136 496,120 520,104 Z" fill="url(#cloud-lit)" />
+        </g>
+
+        <!-- Massive Left Cumulus Cloud Bank (Spans x=-120 to x=1020) -->
+        <g class="cloud-drift-slow">
+          <g filter="url(#cloud-fluff)" opacity="0.9">
+            <path d="M-140,1050 L-140,190 C-40,145 120,120 260,165 C370,200 440,170 550,210 C650,248 720,210 815,270 C890,318 930,388 910,455 C968,496 1004,558 982,632 C960,702 910,730 946,798 C982,866 1020,948 994,1050 Z" fill="url(#cloud-shadow)" />
+            <path d="M-120,1050 L-120,235 C-15,195 145,172 285,212 C395,244 475,208 580,252 C676,292 746,268 824,330 C892,384 912,452 882,508 C942,544 974,602 946,668 C920,730 882,764 922,824 C958,878 978,960 950,1050 Z" fill="url(#cloud-mid)" />
+          </g>
+          <g filter="url(#cloud-soft)">
+            <path d="M-60,360 C40,255 180,205 330,240 C435,264 515,235 618,284 C706,326 785,368 815,436 C842,498 760,524 660,536 C510,554 340,515 160,545 C40,564 -90,460 -60,360 Z" fill="url(#cloud-lit)" opacity="0.94" />
+            <path d="M40,630 C145,540 295,505 445,545 C560,576 665,575 758,634 C842,688 830,762 742,792 C618,834 452,798 282,824 C140,846 -28,708 40,630 Z" fill="url(#cloud-lit)" opacity="0.9" />
+            <path d="M-120,920 C120,860 440,855 720,900 C850,920 935,968 970,1050 L-120,1050 Z" fill="url(#cloud-aqua-bounce)" opacity="0.72" />
+          </g>
+        </g>
+
+        <!-- Massive Right Cumulus Cloud Bank (Spans x=1380 to x=2540) -->
+        <g class="cloud-drift-slow">
+          <g filter="url(#cloud-fluff)" opacity="0.92">
+            <path d="M2540,70 C2400,55 2240,95 2120,160 C2000,224 1910,185 1810,255 C1720,318 1680,388 1595,438 C1510,488 1445,535 1475,610 C1505,682 1585,686 1675,698 C1565,738 1440,782 1412,868 C1388,940 1432,1005 1472,1050 L2540,1050 Z" fill="url(#cloud-shadow)" />
+            <path d="M2540,115 C2405,105 2250,145 2135,212 C2020,278 1925,248 1832,312 C1748,370 1705,438 1622,482 C1542,524 1485,570 1515,634 C1546,696 1635,696 1720,702 C1610,742 1488,788 1460,870 C1438,936 1474,1000 1512,1050 L2540,1050 Z" fill="url(#cloud-mid)" />
+          </g>
+          <g filter="url(#cloud-soft)">
+            <path d="M2420,195 C2280,185 2130,235 2015,305 C1915,365 1815,382 1735,442 C1660,498 1610,552 1655,606 C1702,662 1835,654 1975,632 C2145,606 2310,535 2450,455 Z" fill="url(#cloud-lit)" opacity="0.88" />
+            <path d="M2460,575 C2310,555 2150,592 2015,656 C1895,712 1765,735 1675,805 C1595,868 1628,948 1742,964 C1905,988 2195,952 2460,892 Z" fill="url(#cloud-lit)" opacity="0.9" />
+          </g>
+        </g>
+
+        <!-- Dreamy Distant Blue Mountain Peak (Lower-Right Horizon) -->
+        <g id="distant-mountain" opacity="0.58" filter="url(#cloud-soft)">
+          <path d="M1535,965 C1575,930 1618,892 1665,862 L1710,835 C1730,822 1748,804 1775,790 L1805,780 C1826,788 1848,808 1872,822 L1920,842 L1930,965 Z" fill="url(#mountain-body)" />
+          <path d="M1805,780 L1775,792 C1755,808 1735,824 1710,838 L1742,832 L1782,810 L1808,818 L1825,802 Z" fill="url(#mountain-ridge)" />
+        </g>
+      </svg>
+    </div>
+
+    <!-- Near Sunlit Cumulus Puffs Flanking Lower Left & Right -->
+    <div id="layer-near-clouds" class="sky-cloud-layer">
+      <svg viewBox="0 0 2400 1400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <g class="cloud-drift-med">
+          <g filter="url(#cloud-fluff)" opacity="0.94">
+            <path d="M-120,1048 L-120,655 C-20,610 110,582 235,610 C330,632 405,675 495,672 C595,668 690,715 725,792 C755,856 710,906 765,954 C806,990 818,1022 795,1048 Z" fill="url(#cloud-mid)" />
+          </g>
+          <g filter="url(#cloud-soft)">
+            <path d="M-60,845 C40,720 185,650 345,665 C460,676 555,705 635,765 C708,820 715,895 635,935 C515,995 315,965 135,985 C25,996 -95,930 -60,845 Z" fill="url(#cloud-lit)" opacity="0.95" />
+            <path d="M-120,948 C115,905 385,902 615,938 C715,954 778,992 805,1048 L-120,1048 Z" fill="url(#cloud-aqua-bounce)" opacity="0.88" />
+          </g>
+        </g>
+
+        <g class="cloud-drift-med">
+          <g filter="url(#cloud-fluff)" opacity="0.94">
+            <path d="M2520,1048 L2520,625 C2405,595 2280,612 2180,668 C2080,724 1980,708 1885,765 C1795,818 1755,882 1690,926 C1632,965 1592,1008 1612,1048 Z" fill="url(#cloud-mid)" />
+          </g>
+          <g filter="url(#cloud-soft)">
+            <path d="M2450,825 C2345,715 2195,670 2055,710 C1945,742 1845,775 1765,845 C1695,905 1715,975 1825,995 C1985,1022 2225,985 2450,948 Z" fill="url(#cloud-lit)" opacity="0.94" />
+            <path d="M1610,1048 C1725,978 1935,922 2165,935 C2315,944 2440,978 2520,1048 Z" fill="url(#cloud-aqua-bounce)" opacity="0.88" />
+          </g>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <!-- HTML5 Canvas: Mirror Water Reflection, Ripples, Dust Motes & Fireflies -->
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+  <!-- 3D LAYERED HERO STAGE -->
+  <main id="scene-viewport" aria-label="Interactive 3D Floating Turquoise Shack">
+    <div id="scene-3d">
+
+      <!-- LAYER 3: FLOATING GRAY PLANK PLATFORM, STILTS & UPPER DECK -->
+      <div id="layer-platform" class="depth-layer">
+        <svg id="svg-platform" viewBox="0 0 1200 1400" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="plat-waterline-shadow" cx="50%" cy="35%" r="52%">
+              <stop offset="0%" stop-color="#071a22" stop-opacity="0.78"/>
+              <stop offset="55%" stop-color="#0b2833" stop-opacity="0.54"/>
+              <stop offset="100%" stop-color="#1b5463" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="plat-plank-light" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#a2b6bd"/><stop offset="40%" stop-color="#c6d3d7"/>
+              <stop offset="80%" stop-color="#dce4e6"/><stop offset="100%" stop-color="#bac8ce"/>
+            </linearGradient>
+            <linearGradient id="plat-plank-warm" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#aeb9ba"/><stop offset="38%" stop-color="#d2d7d2"/>
+              <stop offset="78%" stop-color="#e5e0d6"/><stop offset="100%" stop-color="#c5c5be"/>
+            </linearGradient>
+            <linearGradient id="plat-plank-mid" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#899fa8"/><stop offset="45%" stop-color="#a8bac2"/>
+              <stop offset="84%" stop-color="#bcccd2"/><stop offset="100%" stop-color="#9cb0b8"/>
+            </linearGradient>
+            <linearGradient id="plat-plank-cool" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#728e99"/><stop offset="48%" stop-color="#90aab5"/>
+              <stop offset="86%" stop-color="#a7c0c9"/><stop offset="100%" stop-color="#879fa9"/>
+            </linearGradient>
+            <radialGradient id="plat-raft-ao" cx="54%" cy="22%" r="48%">
+              <stop offset="0%" stop-color="#122730" stop-opacity="0.62"/>
+              <stop offset="50%" stop-color="#1c3844" stop-opacity="0.3"/>
+              <stop offset="100%" stop-color="#2b4c5a" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="plat-fascia-base" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#808f96"/><stop offset="18%" stop-color="#617078"/>
+              <stop offset="56%" stop-color="#45555c"/><stop offset="82%" stop-color="#2c3d42"/>
+              <stop offset="100%" stop-color="#172629"/>
+            </linearGradient>
+            <linearGradient id="plat-stilt-fl" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#93806c"/><stop offset="30%" stop-color="#756352"/>
+              <stop offset="70%" stop-color="#52453a"/><stop offset="100%" stop-color="#352c25"/>
+            </linearGradient>
+            <linearGradient id="plat-stilt-fr" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#443931"/><stop offset="35%" stop-color="#68584a"/>
+              <stop offset="78%" stop-color="#806f5d"/><stop offset="100%" stop-color="#584b40"/>
+            </linearGradient>
+            <linearGradient id="plat-stilt-back" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#3e352f"/><stop offset="100%" stop-color="#211c19"/>
+            </linearGradient>
+            <linearGradient id="plat-deck-top" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#6a5c4f"/><stop offset="50%" stop-color="#8f7e6c"/><stop offset="100%" stop-color="#ab9a86"/>
+            </linearGradient>
+            <linearGradient id="plat-deck-fascia" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#827261"/><stop offset="40%" stop-color="#5d4f43"/><stop offset="100%" stop-color="#2a241f"/>
+            </linearGradient>
+            <linearGradient id="plat-overhang-shadow" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#0d171c" stop-opacity="0.78"/>
+              <stop offset="48%" stop-color="#142026" stop-opacity="0.38"/>
+              <stop offset="100%" stop-color="#142026" stop-opacity="0"/>
+            </linearGradient>
+            <filter id="plat-blur" x="-8%" y="-25%" width="116%" height="160%"><feGaussianBlur stdDeviation="3.5"/></filter>
+          </defs>
+
+          <!-- Waterline Contact Shadow -->
+          <ellipse cx="605" cy="1142" rx="448" ry="12" fill="url(#plat-waterline-shadow)" filter="url(#plat-blur)"/>
+          <path d="M 164 1134 L 1046 1134 C 1044 1143 1020 1149 980 1150 L 230 1150 C 190 1149 166 1143 164 1134 Z" fill="#081b22" opacity="0.62"/>
+
+          <!-- Floating Gray Plank Platform -->
+          <g id="plat-floating-raft">
+            <polygon points="240,1020 960,1020 1045,1108 165,1108" fill="#1e2d34"/>
+            <g filter="url(#wood-grain)">
+              <polygon points="240.0,1020 273.6,1020 206.0,1108 165.0,1108" fill="url(#plat-plank-warm)"/>
+              <polygon points="275.2,1020 311.6,1020 252.6,1108 208.1,1108" fill="url(#plat-plank-light)"/>
+              <polygon points="313.3,1020 346.2,1020 294.8,1108 254.8,1108" fill="url(#plat-plank-mid)"/>
+              <polygon points="347.9,1020 385.1,1020 342.3,1108 297.0,1108" fill="url(#plat-plank-warm)"/>
+              <polygon points="386.8,1020 419.6,1020 384.6,1108 344.5,1108" fill="url(#plat-plank-light)"/>
+              <polygon points="421.3,1020 457.8,1020 431.2,1108 386.8,1108" fill="url(#plat-plank-mid)"/>
+              <polygon points="459.5,1020 492.3,1020 473.5,1108 433.4,1108" fill="url(#plat-plank-warm)"/>
+              <polygon points="494.0,1020 530.5,1020 520.1,1108 475.7,1108" fill="url(#plat-plank-light)"/>
+              <polygon points="532.2,1020 565.1,1020 562.3,1108 522.3,1108" fill="url(#plat-plank-cool)"/>
+              <polygon points="566.8,1020 600.3,1020 605.5,1108 564.5,1108" fill="url(#plat-plank-mid)"/>
+              <polygon points="602.0,1020 637.8,1020 651.2,1108 607.7,1108" fill="url(#plat-plank-light)"/>
+              <polygon points="639.5,1020 671.6,1020 692.6,1108 653.4,1108" fill="url(#plat-plank-cool)"/>
+              <polygon points="673.3,1020 709.1,1020 738.3,1108 694.8,1108" fill="url(#plat-plank-mid)"/>
+              <polygon points="710.8,1020 744.3,1020 781.5,1108 740.5,1108" fill="url(#plat-plank-cool)"/>
+              <polygon points="746.0,1020 782.5,1020 828.1,1108 783.7,1108" fill="url(#plat-plank-mid)"/>
+              <polygon points="784.2,1020 817.1,1020 870.3,1108 830.3,1108" fill="url(#plat-plank-light)"/>
+              <polygon points="818.8,1020 853.8,1020 915.2,1108 872.5,1108" fill="url(#plat-plank-warm)"/>
+              <polygon points="855.5,1020 888.3,1020 957.5,1108 917.4,1108" fill="url(#plat-plank-cool)"/>
+              <polygon points="890.0,1020 925.1,1020 1002.3,1108 959.7,1108" fill="url(#plat-plank-mid)"/>
+              <polygon points="926.8,1020 960.0,1020 1045.0,1108 1004.5,1108" fill="url(#plat-plank-cool)"/>
+            </g>
+            <polygon points="240,1020 960,1020 1045,1108 165,1108" fill="url(#plat-raft-ao)"/>
+            <!-- Front Fascia -->
+            <path d="M 165 1108 L 1045 1108 L 1044 1131 C 1043.5 1134.5 1040 1136 1036 1136 L 174 1136 C 170 1136 166.5 1134.5 166 1131 Z" fill="url(#plat-fascia-base)"/>
+            <line x1="166" y1="1108.8" x2="1044" y2="1108.8" stroke="#d4e2e7" stroke-width="1.6" stroke-opacity="0.65"/>
+            <g stroke="#182429" stroke-width="1.35" stroke-opacity="0.72">
+              <line x1="207" y1="1108.5" x2="207" y2="1135.5"/><line x1="254" y1="1108.5" x2="254" y2="1135.5"/>
+              <line x1="296" y1="1108.5" x2="296" y2="1135.5"/><line x1="344" y1="1108.5" x2="344" y2="1135.5"/>
+              <line x1="386" y1="1108.5" x2="386" y2="1135.5"/><line x1="432" y1="1108.5" x2="432" y2="1135.5"/>
+              <line x1="475" y1="1108.5" x2="475" y2="1135.5"/><line x1="521" y1="1108.5" x2="521" y2="1135.5"/>
+              <line x1="564" y1="1108.5" x2="564" y2="1135.5"/><line x1="607" y1="1108.5" x2="607" y2="1135.5"/>
+              <line x1="652" y1="1108.5" x2="652" y2="1135.5"/><line x1="694" y1="1108.5" x2="694" y2="1135.5"/>
+              <line x1="740" y1="1108.5" x2="740" y2="1135.5"/><line x1="783" y1="1108.5" x2="783" y2="1135.5"/>
+              <line x1="829" y1="1108.5" x2="829" y2="1135.5"/><line x1="872" y1="1108.5" x2="872" y2="1135.5"/>
+              <line x1="916" y1="1108.5" x2="916" y2="1135.5"/><line x1="959" y1="1108.5" x2="959" y2="1135.5"/>
+              <line x1="1004" y1="1108.5" x2="1004" y2="1135.5"/>
+            </g>
+          </g>
+
+          <!-- Stilt Base Contact Shadows -->
+          <g opacity="0.62">
+            <ellipse cx="468" cy="1040" rx="18" ry="4.5" fill="#132229"/>
+            <ellipse cx="764" cy="1040" rx="18" ry="4.5" fill="#132229"/>
+            <ellipse cx="435" cy="1068" rx="24" ry="5.5" fill="#111f26"/>
+            <ellipse cx="792" cy="1068" rx="24" ry="5.5" fill="#111f26"/>
+          </g>
+
+          <!-- Back Stilts -->
+          <path d="M 454 824 L 774 824 L 772 835 L 456 835 Z" fill="#241e1a"/>
+          <path d="M 459 820 L 473 820 L 474 934 L 473.2 1040 L 459.4 1040 L 458.6 928 Z" fill="url(#plat-stilt-back)"/>
+          <path d="M 755 820 L 769 820 L 770 938 L 769.4 1040 L 755.5 1040 L 754.8 930 Z" fill="url(#plat-stilt-back)"/>
+
+          <!-- Front Stilts, Cross-Beam & Braces -->
+          <path d="M 326 822 L 898 822 L 894 834 L 330 834 Z" fill="#322a24"/>
+          <path d="M 425 876 L 368 823 L 382 823 L 427 864 Z" fill="#52453a"/>
+          <path d="M 439 874 L 494 823 L 480 823 L 437 862 Z" fill="#473c33"/>
+          <path d="M 783 874 L 728 823 L 742 823 L 785 862 Z" fill="#4f4238"/>
+          <path d="M 797 876 L 854 823 L 840 823 L 795 864 Z" fill="#463a31"/>
+
+          <path d="M 423 820 L 441 820 L 442.4 934 L 441.8 1068 C 437 1069.5 428 1069.5 423.2 1068 L 422.2 940 Z" fill="url(#plat-stilt-fl)"/>
+          <path d="M 781 820 L 799 820 L 799.6 942 L 799.2 1068 C 794.5 1069.5 785.5 1069.5 780.8 1068 L 780.2 936 Z" fill="url(#plat-stilt-fr)"/>
+          <rect x="422" y="822" width="20" height="44" fill="url(#plat-overhang-shadow)"/>
+          <rect x="780" y="822" width="20" height="44" fill="url(#plat-overhang-shadow)"/>
+
+          <!-- Upper Overhanging Shack Deck -->
+          <polygon points="292,803 940,803 955,811 278,811" fill="url(#plat-deck-top)"/>
+          <path d="M 278 811 L 955 811 L 952 823 L 281 823 Z" fill="url(#plat-deck-fascia)"/>
+          <line x1="278" y1="811.4" x2="955" y2="811.4" stroke="#d4c3ad" stroke-width="1.4" stroke-opacity="0.65"/>
+          <path d="M 281 821 L 952 821 L 948 825 L 285 825 Z" fill="#1a1512"/>
+        </svg>
+      </div>
+
+      <!-- LAYER 4: UNDER-DECK CLUTTER & WOODEN LADDER -->
+      <div id="layer-underdeck" class="depth-layer">
+        <svg id="svg-underdeck" viewBox="0 0 1200 1400" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="ud-shadow-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4" /></filter>
+            <linearGradient id="ud-ladder-rail" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#cfb99c" /><stop offset="30%" stop-color="#a88e6f" /><stop offset="100%" stop-color="#584532" />
+            </linearGradient>
+            <linearGradient id="ud-rung-front" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#947b5e" /><stop offset="100%" stop-color="#483829" />
+            </linearGradient>
+            <linearGradient id="ud-barrel-wood" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#66533e" /><stop offset="30%" stop-color="#a28b6e" /><stop offset="100%" stop-color="#3c3024" />
+            </linearGradient>
+            <linearGradient id="ud-crate-front" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#7d6449" /><stop offset="100%" stop-color="#3e2f21" />
+            </linearGradient>
+            <linearGradient id="ud-bike-gold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#d8b272" /><stop offset="50%" stop-color="#a87c45" /><stop offset="100%" stop-color="#523519" />
+            </linearGradient>
+            <radialGradient id="ud-glass-jug" cx="36%" cy="32%" r="68%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96" />
+              <stop offset="40%" stop-color="#f0ede4" stop-opacity="0.9" />
+              <stop offset="78%" stop-color="#c4d3d1" stop-opacity="0.82" />
+              <stop offset="100%" stop-color="#789294" stop-opacity="0.86" />
+            </radialGradient>
+            <linearGradient id="ud-bucket-galv" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#5f7073" /><stop offset="32%" stop-color="#b4c5c4" /><stop offset="100%" stop-color="#415052" />
+            </linearGradient>
+            <linearGradient id="ud-terracotta" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#7c3e26" /><stop offset="32%" stop-color="#c96f4a" /><stop offset="100%" stop-color="#632f1c" />
+            </linearGradient>
+          </defs>
+
+          <!-- Ladder & Clutter Contact Shadows -->
+          <g opacity="0.44" filter="url(#ud-shadow-blur)">
+            <ellipse cx="408" cy="1061" rx="32" ry="8" fill="#162428"/>
+            <ellipse cx="498" cy="1054" rx="52" ry="9" fill="#162428"/>
+            <ellipse cx="762" cy="1044" rx="28" ry="7.5" fill="#162428"/>
+            <polygon points="540,1096 555,1096 590,1030 578,1030" fill="#132226" />
+            <polygon points="650,1096 665,1096 675,1030 662,1030" fill="#132226" />
+          </g>
+
+          <!-- Drooping Rope (Left) -->
+          <g class="swing-gentle" style="transform-origin: 385px 822px;">
+            <path d="M 385,822 C 378,872 362,932 347,982 C 340,1004 344,1022 355,1032" fill="none" stroke="#2d2620" stroke-width="4" stroke-linecap="round" />
+            <path d="M 385,822 C 392,864 405,896 382,918 C 367,932 365,946 372,956" fill="none" stroke="#3c332b" stroke-width="2.4" stroke-linecap="round" opacity="0.85" />
+          </g>
+
+          <!-- Crates, Woven Basket, Wooden Barrel, Vintage Bike & Coiled Hose -->
+          <g>
+            <rect x="462" y="974" width="76" height="45" fill="url(#ud-crate-front)" stroke="#2a2017" stroke-width="0.9"/>
+            <line x1="462" y1="988" x2="538" y2="988" stroke="#261c14" stroke-width="1.2"/>
+            <line x1="462" y1="1003" x2="538" y2="1003" stroke="#261c14" stroke-width="1.2"/>
+            <path d="M 465,944 L 470,972 Q 486,976 502,972 L 507,944 Z" fill="#8b704e" stroke="#3d2f20" stroke-width="1"/>
+            <path d="M 472,944 C 474,931 498,931 500,944" fill="none" stroke="#7c6345" stroke-width="2.4"/>
+
+            <!-- Barrel -->
+            <path d="M 380,1000 C 377,1018 378,1040 383,1057 Q 406,1064 429,1057 C 434,1040 435,1018 432,1000 Z" fill="url(#ud-barrel-wood)" stroke="#33281d" stroke-width="1.2"/>
+            <ellipse cx="406" cy="1000" rx="26" ry="5" fill="#7c6850" stroke="#34291e" stroke-width="1"/>
+            <path d="M 378.5,1014 Q 406,1021 433.5,1014 L 433.8,1020 Q 406,1027 378.2,1020 Z" fill="#543827"/>
+            <path d="M 379.5,1041 Q 406,1048 432.5,1041 L 431.6,1048 Q 406,1055 380.4,1048 Z" fill="#543827"/>
+
+            <!-- Vintage Under-Deck Bicycle -->
+            <g>
+              <circle cx="474" cy="1034" r="18.5" fill="none" stroke="#372f28" stroke-width="3"/>
+              <circle cx="474" cy="1034" r="16.5" fill="none" stroke="#c8a46e" stroke-width="1.1"/>
+              <circle cx="526" cy="1034" r="18.5" fill="none" stroke="#372f28" stroke-width="3"/>
+              <circle cx="526" cy="1034" r="16.5" fill="none" stroke="#c8a46e" stroke-width="1.1"/>
+              <g stroke="#b8986b" stroke-width="0.65" opacity="0.72">
+                <line x1="474" y1="1016" x2="474" y2="1052"/><line x1="456" y1="1034" x2="492" y2="1034"/>
+                <line x1="526" y1="1016" x2="526" y2="1052"/><line x1="508" y1="1034" x2="544" y2="1034"/>
+              </g>
+              <g fill="none" stroke="url(#ud-bike-gold)" stroke-width="2.2" stroke-linecap="round">
+                <line x1="474" y1="1034" x2="498" y2="1032"/><line x1="474" y1="1034" x2="486" y2="995"/>
+                <line x1="498" y1="1032" x2="483" y2="985"/><path d="M 514,992 C 507,1007 498,1012 487,1004"/>
+                <line x1="511" y1="983" x2="526" y2="1034"/>
+              </g>
+              <path d="M 474,983 C 474,979 482,978 490,982 C 492,983 490,986 485,985 Z" fill="#5e3a21"/>
+              <path d="M 511,983 L 508,971 C 507,964 514,961 520,965" fill="none" stroke="#c8a56f" stroke-width="2.2" stroke-linecap="round"/>
+            </g>
+
+            <!-- Coiled Hose -->
+            <g>
+              <ellipse cx="359" cy="1062" rx="28" ry="8.5" fill="none" stroke="#182022" stroke-width="5"/>
+              <ellipse cx="358" cy="1057" rx="25" ry="7.4" fill="none" stroke="#2d3639" stroke-width="4.6"/>
+              <ellipse cx="360" cy="1052.5" rx="21.5" ry="6.2" fill="none" stroke="#3a4549" stroke-width="4.2"/>
+            </g>
+          </g>
+
+          <!-- Right Under-Deck Catenary Rope, Hanging Frosted Jug & Bucket -->
+          <g>
+            <g class="swing-gentle" style="transform-origin: 707px 836px;">
+              <path d="M 652,840 Q 707,905 762,832" fill="none" stroke="#30271f" stroke-width="3.2" stroke-linecap="round" />
+            </g>
+            <g class="swing-bottle" style="transform-origin: 685px 874px;">
+              <line x1="685" y1="874" x2="685" y2="925" stroke="#3a3027" stroke-width="1.8" />
+              <path d="M 681,924 L 689,924 L 689,935 C 698,940 702,952 702,968 L 700,996 C 699,1002 693,1004 685,1004 C 677,1004 671,1002 670,996 L 668,968 C 668,952 672,940 681,935 Z" fill="url(#ud-glass-jug)" stroke="#7a9294" stroke-width="1" />
+              <rect x="679.5" y="921" width="11" height="4" rx="1.5" fill="#e8e4da" stroke="#7a9294" stroke-width="0.8" />
+              <path d="M 674,954 C 673,968 673,982 675,994" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.85" />
+            </g>
+            <g class="swing-bottle" style="transform-origin: 720px 872px; animation-delay: -0.9s;">
+              <line x1="720" y1="872" x2="720" y2="914" stroke="#3a3027" stroke-width="1.4" />
+              <path d="M 716,914 L 724,914 L 725,923 C 729,926 730,934 729,944 L 728,958 C 727,961 713,961 712,958 L 711,944 C 710,934 711,926 715,923 Z" fill="#89b8b8" fill-opacity="0.82" stroke="#35585a" stroke-width="0.8" />
+            </g>
+            <!-- Galvanized Bucket & Pot -->
+            <path d="M 741,996 C 739,977 775,976 775,996" fill="none" stroke="#7a8c8e" stroke-width="1.8"/>
+            <path d="M 739,996 L 744,1041 Q 758,1046 772,1041 L 777,996 Z" fill="url(#ud-bucket-galv)" stroke="#394749" stroke-width="1"/>
+            <ellipse cx="758" cy="996" rx="19" ry="4.2" fill="#9fb2b3" stroke="#394749" stroke-width="1"/>
+            <path d="M 778,1028 L 802,1028 L 799,1050 Q 790,1052 781,1050 Z" fill="url(#ud-terracotta)"/>
+          </g>
+
+          <!-- Central Wooden Ladder -->
+          <g id="ud-wooden-ladder">
+            <polygon points="532,1098 544,1098 578,816 568,816" fill="url(#ud-ladder-rail)" stroke="#3a2c1e" stroke-width="1"/>
+            <polygon points="648,1098 660,1098 654,816 644,816" fill="url(#ud-ladder-rail)" stroke="#3a2c1e" stroke-width="1"/>
+            <g>
+              <polygon points="574,848 647,848 648,856 573,856" fill="url(#ud-rung-front)" stroke="#36281c" stroke-width="0.8"/>
+              <polygon points="574,848 578,844 645,844 647,848" fill="#d2bfa6"/>
+              <polygon points="568,892 649,892 650,900 567,900" fill="url(#ud-rung-front)" stroke="#36281c" stroke-width="0.8"/>
+              <polygon points="568,892 572,888 647,888 649,892" fill="#d2bfa6"/>
+              <polygon points="562,938 651,938 652,947 561,947" fill="url(#ud-rung-front)" stroke="#36281c" stroke-width="0.8"/>
+              <polygon points="562,938 566,934 649,934 651,938" fill="#d2bfa6"/>
+              <polygon points="555,986 653,986 654,995 554,995" fill="url(#ud-rung-front)" stroke="#36281c" stroke-width="0.8"/>
+              <polygon points="555,986 559,982 651,982 653,986" fill="#d2bfa6"/>
+              <polygon points="548,1034 655,1034 656,1044 547,1044" fill="url(#ud-rung-front)" stroke="#36281c" stroke-width="0.8"/>
+              <polygon points="548,1034 552,1030 653,1030 655,1034" fill="#d2bfa6"/>
+              <polygon points="541,1080 657,1080 658,1090 540,1090" fill="url(#ud-rung-front)" stroke="#36281c" stroke-width="0.8"/>
+              <polygon points="541,1080 545,1076 655,1076 657,1080" fill="#d2bfa6"/>
+            </g>
+          </g>
+        </svg>
+      </div>
+
+      <!-- LAYER 5: PAINTERLY BOTANICAL ROOFTOP TREE (Trunk + Procedural Lacy Foliage Sprigs) -->
+      <div id="layer-tree" class="depth-layer">
+        <svg id="svg-tree" viewBox="0 0 1200 1400" xmlns="http://www.w3.org/2000/svg" overflow="visible">
+          <defs>
+            <linearGradient id="tree-trunk-grad" x1="0%" y1="10%" x2="100%" y2="90%">
+              <stop offset="0%" stop-color="#8b7660" /><stop offset="32%" stop-color="#5a4535" />
+              <stop offset="72%" stop-color="#37261c" /><stop offset="100%" stop-color="#1e130c" />
+            </linearGradient>
+            <filter id="tree-shadow" x="-12%" y="-12%" width="124%" height="124%">
+              <feDropShadow dx="2" dy="4" stdDeviation="4" flood-color="#0b2416" flood-opacity="0.32" />
+            </filter>
+          </defs>
+
+          <!-- Back Shaded Lacy Foliage Layer (Populated with ~160 detailed botanical leaf sprigs via JS) -->
+          <g id="tree-foliage-back"></g>
+
+          <!-- Gnarled Sculptural Trunk & Spreading Limbs -->
+          <g id="tree-trunk" filter="url(#tree-shadow)">
+            <path fill="url(#tree-trunk-grad)" d="
+              M620,524 C633,516 641,502 640,484 C639,470 634,458 629,446
+              C616,426 592,404 562,382 C538,364 518,352 496,334 C478,318 462,292 448,262
+              C446,257 452,254 456,260 C472,286 488,308 510,324
+              C518,306 524,284 534,264 C537,258 543,261 541,268 C534,288 529,310 526,328
+              C552,346 582,366 608,390 C622,404 632,418 640,428
+              C644,400 652,370 660,338 C668,308 674,274 678,236
+              C679,230 686,231 686,238 C684,276 680,310 674,342 C668,374 662,404 660,432
+              C680,410 710,382 746,354 C766,338 784,326 802,316 C832,300 864,292 894,284
+              C900,282 902,290 896,292 C868,302 838,312 812,326 C786,340 762,362 736,388
+              C706,418 684,444 676,468 C672,486 676,502 688,514 C696,520 704,523 710,525
+              C684,528 644,528 620,524 Z" />
+            <!-- Secondary fine limbs -->
+            <path fill="#3a281d" d="M510,338 C484,342 456,346 432,338 C428,336 430,331 435,332 C458,336 482,332 504,326 Z" />
+            <path fill="#3a281d" d="M674,296 C654,272 632,250 612,222 C609,217 615,213 619,218 C640,244 660,264 680,284 Z" />
+            <path fill="#3a281d" d="M680,266 C698,240 718,216 742,192 C746,188 751,193 747,198 C724,222 706,246 686,276 Z" />
+            <path fill="#3a281d" d="M788,332 C812,306 838,280 868,254 C872,250 877,255 873,260 C844,286 820,312 798,336 Z" />
+            <path fill="#3a281d" d="M754,368 C786,372 822,384 856,402 C862,405 859,412 852,409 C818,392 784,382 748,380 Z" />
+            <!-- Sunlit warm bark edge highlight -->
+            <path fill="none" stroke="#c8b498" stroke-opacity="0.72" stroke-width="4.2" stroke-linecap="round" d="M632,516 C642,502 644,480 638,452 C626,428 590,396 544,366 C514,346 486,314 458,270" />
+            <path fill="none" stroke="#c8b498" stroke-opacity="0.58" stroke-width="3" stroke-linecap="round" d="M644,440 C650,406 660,366 668,322 C674,290 678,264 682,240" />
+            <!-- Mossy root flare -->
+            <path fill="#2d5729" d="M614,524 C618,514 632,510 644,516 C656,508 674,510 684,518 C696,514 708,518 708,526 C684,528 634,528 614,524 Z" />
+            <path fill="#6aa13a" d="M624,522 C628,516 638,514 646,518 C654,512 666,514 672,520 C658,524 636,524 624,522 Z" />
+          </g>
+
+          <!-- Front Mid-Tone & Sunlit Lacy Foliage Layer (Populated with ~280 detailed botanical leaf sprigs via JS) -->
+          <g id="tree-foliage-front"></g>
+        </svg>
+      </div>
+
+      <!-- LAYER 6: HERO WEATHERED TURQUOISE SHACK -->
+      <div id="layer-shack" class="depth-layer">
+        <svg id="svg-shack" viewBox="0 0 1200 1400" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="shk-plank-a" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1d7a92"/><stop offset="20%" stop-color="#2c9cb4"/>
+              <stop offset="70%" stop-color="#39afc4"/><stop offset="100%" stop-color="#1b5d6c"/>
+            </linearGradient>
+            <linearGradient id="shk-plank-b" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2b9ab0"/><stop offset="22%" stop-color="#45c2d4"/>
+              <stop offset="72%" stop-color="#50cbd9"/><stop offset="100%" stop-color="#236a78"/>
+            </linearGradient>
+            <linearGradient id="shk-plank-c" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#155d70"/><stop offset="22%" stop-color="#1f778f"/>
+              <stop offset="72%" stop-color="#288ca4"/><stop offset="100%" stop-color="#164b58"/>
+            </linearGradient>
+            <linearGradient id="shk-plank-d" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#3cb0c2"/><stop offset="24%" stop-color="#61d3df"/>
+              <stop offset="74%" stop-color="#52c3d2"/><stop offset="100%" stop-color="#276b78"/>
+            </linearGradient>
+            <linearGradient id="shk-eaves-shadow" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#061b23" stop-opacity="0.88"/>
+              <stop offset="45%" stop-color="#092630" stop-opacity="0.48"/>
+              <stop offset="100%" stop-color="#0a2933" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="shk-roof-fascia" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#a69680"/><stop offset="30%" stop-color="#7c6d5c"/>
+              <stop offset="80%" stop-color="#584b3e"/><stop offset="100%" stop-color="#362c23"/>
+            </linearGradient>
+            <linearGradient id="shk-door-a" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#5ed7e0"/><stop offset="22%" stop-color="#74e8ef"/>
+              <stop offset="78%" stop-color="#5ed5df"/><stop offset="100%" stop-color="#40a4b0"/>
+            </linearGradient>
+            <linearGradient id="shk-door-b" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#4bc0cc"/><stop offset="25%" stop-color="#56cedb"/>
+              <stop offset="80%" stop-color="#63dae3"/><stop offset="100%" stop-color="#3a98a4"/>
+            </linearGradient>
+            <radialGradient id="shk-win-left" cx="52%" cy="62%" r="65%">
+              <stop offset="0%" stop-color="#fff8d2"/><stop offset="40%" stop-color="#ffd97d"/>
+              <stop offset="78%" stop-color="#d68a38"/><stop offset="100%" stop-color="#753f16"/>
+            </radialGradient>
+            <radialGradient id="shk-win-right" cx="50%" cy="55%" r="68%">
+              <stop offset="0%" stop-color="#ffeaa8"/><stop offset="44%" stop-color="#e39a3e"/>
+              <stop offset="80%" stop-color="#99541e"/><stop offset="100%" stop-color="#4a250b"/>
+            </radialGradient>
+            <linearGradient id="shk-solar-frame" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#f6fbfd"/><stop offset="50%" stop-color="#d2e2ea"/><stop offset="100%" stop-color="#96aeb9"/>
+            </linearGradient>
+            <linearGradient id="shk-solar-cells" x1="0" y1="0" x2="0.2" y2="1">
+              <stop offset="0%" stop-color="#102046"/><stop offset="48%" stop-color="#1e3c76"/>
+              <stop offset="86%" stop-color="#2b569c"/><stop offset="100%" stop-color="#183264"/>
+            </linearGradient>
+            <linearGradient id="shk-solar-glint-grad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+              <stop offset="50%" stop-color="#ffffff" stop-opacity="0.8"/>
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+            </linearGradient>
+            <clipPath id="shk-solar-clip"><polygon points="630,575 721,575 736,637 641,637"/></clipPath>
+            <clipPath id="shk-left-win-clip"><rect x="432" y="600" width="76" height="96"/></clipPath>
+            <clipPath id="shk-right-win-clip"><rect x="642" y="638" width="102" height="68"/></clipPath>
+          </defs>
+
+          <!-- Main Weathered Turquoise Walls with Wood Grain Filter -->
+          <g id="shk-walls">
+            <rect x="382" y="548" width="428" height="258" fill="#0b2b36"/>
+            <g filter="url(#wood-grain)">
+              <rect x="382" y="548" width="17.2" height="258" fill="url(#shk-plank-c)"/>
+              <rect x="400" y="548" width="17.2" height="258" fill="url(#shk-plank-a)"/>
+              <rect x="418" y="548" width="16.2" height="258" fill="url(#shk-plank-b)"/>
+              <rect x="435" y="548" width="17.2" height="258" fill="url(#shk-plank-d)"/>
+              <rect x="453" y="548" width="17.2" height="258" fill="url(#shk-plank-a)"/>
+              <rect x="471" y="548" width="16.2" height="258" fill="url(#shk-plank-b)"/>
+              <rect x="488" y="548" width="17.2" height="258" fill="url(#shk-plank-c)"/>
+              <rect x="506" y="548" width="17.2" height="258" fill="url(#shk-plank-d)"/>
+              <rect x="524" y="548" width="17.2" height="258" fill="url(#shk-plank-a)"/>
+              <rect x="542" y="548" width="17.2" height="258" fill="url(#shk-plank-b)"/>
+              <rect x="560" y="548" width="16.2" height="258" fill="url(#shk-plank-c)"/>
+              <rect x="577" y="548" width="17.2" height="258" fill="url(#shk-plank-a)"/>
+              <rect x="595" y="548" width="17.2" height="258" fill="url(#shk-plank-b)"/>
+              <rect x="613" y="548" width="17.2" height="258" fill="url(#shk-plank-d)"/>
+              <rect x="631" y="548" width="17.2" height="258" fill="url(#shk-plank-a)"/>
+              <rect x="649" y="548" width="16.2" height="258" fill="url(#shk-plank-b)"/>
+              <rect x="666" y="548" width="17.2" height="258" fill="url(#shk-plank-c)"/>
+              <rect x="684" y="548" width="17.2" height="258" fill="url(#shk-plank-d)"/>
+              <rect x="702" y="548" width="17.2" height="258" fill="url(#shk-plank-a)"/>
+              <rect x="720" y="548" width="17.2" height="258" fill="url(#shk-plank-b)"/>
+              <rect x="738" y="548" width="17.2" height="258" fill="url(#shk-plank-c)"/>
+              <rect x="756" y="548" width="17.2" height="258" fill="url(#shk-plank-a)"/>
+              <rect x="774" y="548" width="17.2" height="258" fill="url(#shk-plank-b)"/>
+              <rect x="792" y="548" width="18" height="258" fill="url(#shk-plank-c)"/>
+            </g>
+
+            <!-- Painterly Peeling Paint Patches Revealing Warm Ochre/Sienna Wood -->
+            <g opacity="0.82">
+              <path d="M385,626 L395,622 L397,648 L390,666 L384,658 Z" fill="#9a7048"/>
+              <path d="M402,730 L415,726 L416,762 L408,780 L401,772 Z" fill="#a4794d"/>
+              <path d="M456,766 L469,761 L468,789 L457,795 Z" fill="#916740"/>
+              <path d="M491,742 L502,738 L504,764 L493,770 Z" fill="#ad8154"/>
+              <path d="M633,730 L645,726 L646,756 L636,764 Z" fill="#9f744a"/>
+              <path d="M704,744 L718,740 L717,774 L706,782 Z" fill="#966c44"/>
+              <path d="M759,686 L771,682 L772,718 L762,724 Z" fill="#a87c50"/>
+              <path d="M777,746 L789,742 L790,776 L779,784 Z" fill="#8b613b"/>
+              <path d="M795,762 L807,758 L808,794 L796,798 Z" fill="#754d2d"/>
+            </g>
+
+            <!-- Deep Eaves Shadow & Edge AO -->
+            <rect x="382" y="548" width="12" height="258" fill="#061b23" opacity="0.28"/>
+            <rect x="796" y="548" width="14" height="258" fill="#061b23" opacity="0.34"/>
+            <path d="M382,548 L810,548 L810,582 Q710,576 600,582 Q485,576 382,582 Z" fill="url(#shk-eaves-shadow)"/>
+          </g>
+
+          <!-- Left 6-Pane Square Window -->
+          <g id="shk-window-left">
+            <rect x="427" y="596" width="92" height="114" rx="2" fill="#061b23" opacity="0.45"/>
+            <g class="window-glow"><rect x="431" y="599" width="78" height="98" fill="url(#shk-win-left)"/></g>
+            <g clip-path="url(#shk-left-win-clip)">
+              <path d="M476,672 C474,656 468,642 460,630 M477,672 C478,654 484,638 492,626 M476,671 C475,652 477,634 476,618" stroke="#2c592d" stroke-width="1.8" fill="none"/>
+              <path d="M475,654 C463,650 456,642 459,636 C466,637 472,644 475,654 Z" fill="#2f6331"/>
+              <path d="M478,652 C490,646 497,638 494,632 C487,634 481,642 478,652 Z" fill="#29592b"/>
+              <path d="M473,640 C460,634 453,626 458,620 C465,622 471,630 473,640 Z" fill="#3d7a3c"/>
+              <path d="M480,638 C492,632 498,623 493,618 C486,621 482,629 480,638 Z" fill="#356e35"/>
+              <path d="M463,672 L491,672 L487,696 L467,696 Z" fill="#b8592e"/>
+              <rect x="461" y="668" width="32" height="5.5" rx="1.2" fill="#d47244"/>
+            </g>
+            <g fill="#c9d3c3" stroke="#3c6d75" stroke-width="0.7">
+              <rect x="468" y="599" width="4.5" height="98"/>
+              <rect x="431" y="630" width="78" height="4.2"/>
+              <rect x="431" y="663" width="78" height="4.2"/>
+            </g>
+            <path d="M424,592 L516,592 L516,704 L424,704 Z M432,600 L432,696 L508,696 L508,600 Z" fill="#89cfd6" fill-rule="evenodd" stroke="#266470" stroke-width="1"/>
+            <rect x="419" y="700" width="102" height="8" rx="1.2" fill="#9bd8de" stroke="#225b66" stroke-width="0.9"/>
+          </g>
+
+          <!-- Center Light-Blue Plank Door -->
+          <g id="shk-door">
+            <rect x="528" y="572" width="92" height="234" fill="#1b5c6d" stroke="#0d3540" stroke-width="1.2"/>
+            <g filter="url(#wood-grain)">
+              <rect x="534" y="578" width="19" height="226" fill="url(#shk-door-a)"/>
+              <rect x="554" y="578" width="20" height="226" fill="url(#shk-door-b)"/>
+              <rect x="575" y="578" width="19" height="226" fill="url(#shk-door-a)"/>
+              <rect x="595" y="578" width="19" height="226" fill="url(#shk-door-b)"/>
+            </g>
+            <rect x="548" y="594" width="50" height="58" rx="1.5" fill="#d9e7e4" stroke="#266470" stroke-width="1.2"/>
+            <rect x="552" y="598" width="42" height="50" fill="#153324"/>
+            <path d="M555,638 C562,622 578,616 588,632 C580,644 562,648 555,638 Z" fill="#2d6639" opacity="0.65"/>
+            <rect x="599" y="688" width="6" height="18" rx="1.5" fill="#4f5e64" stroke="#222b2e" stroke-width="0.8"/>
+            <path d="M602,696 L592,696" stroke="#d0dde3" stroke-width="2.6" stroke-linecap="round"/>
+            <polygon points="516,582 528,582 524,598 518,593" fill="#e67132" stroke="#8c3b14" stroke-width="0.8"/>
+          </g>
+
+          <!-- Right Multi-Pane Window with Shelves & Jars -->
+          <g id="shk-window-right">
+            <rect x="637" y="634" width="118" height="84" rx="2" fill="#061b23" opacity="0.45"/>
+            <g class="window-glow"><rect x="641" y="637" width="104" height="70" fill="url(#shk-win-right)"/></g>
+            <g clip-path="url(#shk-right-win-clip)">
+              <rect x="642" y="672" width="102" height="4" fill="#5e3416"/>
+              <rect x="648" y="655" width="9" height="17" rx="2" fill="#c96b1c"/>
+              <rect x="660" y="651" width="8" height="21" rx="2" fill="#3e824d"/>
+              <rect x="671" y="657" width="11" height="15" rx="2" fill="#e6be63"/>
+              <path d="M688,672 L690,659 L692,653 L695,653 L697,659 L699,672 Z" fill="#b8541a"/>
+              <rect x="703" y="658" width="8" height="14" rx="2" fill="#9cd9e0"/>
+              <ellipse cx="721" cy="664" rx="6.5" ry="8" fill="#4f9456"/>
+              <rect x="731" y="653" width="9" height="19" rx="2" fill="#a83e20"/>
+              <rect x="642" y="701" width="102" height="5" fill="#522c12"/>
+              <rect x="647" y="684" width="13" height="17" rx="2" fill="#d8edf0" fill-opacity="0.78"/>
+              <rect x="664" y="682" width="9" height="19" rx="2" fill="#2d6e42"/>
+              <rect x="678" y="686" width="12" height="15" rx="2" fill="#e6a638"/>
+              <rect x="695" y="681" width="7.5" height="20" rx="2" fill="#c7ebed" fill-opacity="0.76"/>
+              <rect x="707" y="687" width="12" height="14" rx="3" fill="#bf601d"/>
+              <rect x="725" y="684" width="11" height="17" rx="2" fill="#5c8a38"/>
+            </g>
+            <g fill="#c9d3c3" stroke="#3c6d75" stroke-width="0.7">
+              <rect x="674" y="637" width="4" height="70"/><rect x="708" y="637" width="4" height="70"/>
+              <rect x="641" y="671" width="104" height="3.8"/>
+            </g>
+            <path d="M634,630 L752,630 L752,714 L634,714 Z M642,638 L642,706 L744,706 L744,638 Z" fill="#89cfd6" fill-rule="evenodd" stroke="#266470" stroke-width="1"/>
+            <rect x="630" y="710" width="126" height="7" rx="1.2" fill="#9bd8de" stroke="#225b66" stroke-width="0.9"/>
+          </g>
+
+          <!-- Angled Solar Panel Awning -->
+          <g id="shk-solar-panel">
+            <line x1="636" y1="642" x2="644" y2="660" stroke="#455861" stroke-width="2.5"/>
+            <line x1="736" y1="642" x2="730" y2="660" stroke="#455861" stroke-width="2.5"/>
+            <polygon points="624,570 726,570 742,642 636,642" fill="url(#shk-solar-frame)" stroke="#4c6470" stroke-width="1.4"/>
+            <polygon points="630,575 721,575 736,637 641,637" fill="url(#shk-solar-cells)"/>
+            <g stroke="#7bb6d9" stroke-opacity="0.52" stroke-width="0.9">
+              <line x1="645" y1="575" x2="657" y2="637"/><line x1="660" y1="575" x2="673" y2="637"/>
+              <line x1="675" y1="575" x2="689" y2="637"/><line x1="690" y1="575" x2="705" y2="637"/>
+              <line x1="706" y1="575" x2="721" y2="637"/>
+              <line x1="633" y1="590" x2="725" y2="590"/><line x1="636" y1="606" x2="729" y2="606"/>
+              <line x1="639" y1="622" x2="733" y2="622"/>
+            </g>
+            <g clip-path="url(#shk-solar-clip)">
+              <polygon class="solar-glint" points="600,565 628,565 660,645 632,645" fill="url(#shk-solar-glint-grad)"/>
+            </g>
+          </g>
+
+          <!-- Wall Details: Meter Box, Leaning Broom, Right Bunting -->
+          <rect x="652" y="752" width="30" height="28" rx="2" fill="#7c8c92" stroke="#2b383d" stroke-width="1"/>
+          <rect x="658" y="758" width="18" height="10" rx="1" fill="#d9e3dc"/>
+          <line x1="667" y1="780" x2="667" y2="806" stroke="#2a3438" stroke-width="2.2"/>
+          <line x1="405" y1="670" x2="456" y2="795" stroke="#6e5338" stroke-width="3.4" stroke-linecap="round"/>
+          <polygon points="766,594 804,596 798,622 772,616" fill="#ebc24d" stroke="#8f6c1c" stroke-width="0.9"/>
+
+          <!-- Flat Overhanging Roof with Warped Edge -->
+          <path d="M 346 520 Q 480 515 600 518 T 846 517 L 850 532 L 342 533 Z" fill="#6b5e4f"/>
+          <path d="M 342 532 Q 490 529 610 533 T 850 531 L 849 549 Q 690 553 585 548 T 343 549 Z" fill="url(#shk-roof-fascia)" stroke="#2b231c" stroke-width="1.2"/>
+          <path d="M 344 533.5 Q 490 531 610 534.5 T 848 532.5" fill="none" stroke="#d0c1ab" stroke-width="1.1" stroke-opacity="0.6"/>
+          <path d="M 352 549 L 842 549 L 838 554 L 356 554 Z" fill="#162024" opacity="0.85"/>
+        </svg>
+      </div>
+
+      <!-- LAYER 7: LEFT POLE, STRING LIGHTS, ORANGE SIGN, ROOFTOP CLUTTER & WEATHER VANE -->
+      <div id="layer-rigging-rooftop" class="depth-layer">
+        <svg id="svg-rigging-rooftop" viewBox="0 0 1200 1400" xmlns="http://www.w3.org/2000/svg" overflow="visible">
+          <defs>
+            <linearGradient id="rig-pole-wood" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#5d4230"/><stop offset="40%" stop-color="#946e4f"/><stop offset="100%" stop-color="#6a4b35"/>
+            </linearGradient>
+            <linearGradient id="rig-sign-orange" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f28749"/><stop offset="50%" stop-color="#dc5e2a"/><stop offset="100%" stop-color="#b24018"/>
+            </linearGradient>
+            <radialGradient id="rig-bulb-core" cx="45%" cy="40%" r="60%">
+              <stop offset="0%" stop-color="#fffef2"/><stop offset="50%" stop-color="#ffe082"/><stop offset="100%" stop-color="#d97706"/>
+            </radialGradient>
+            <radialGradient id="rig-glow-warm-grad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffd56b" stop-opacity="0.95"/>
+              <stop offset="42%" stop-color="#ff9e2c" stop-opacity="0.48"/>
+              <stop offset="100%" stop-color="#ff7b00" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="rig-glow-teal-grad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#9ffcf5" stop-opacity="0.95"/>
+              <stop offset="42%" stop-color="#26e6d8" stop-opacity="0.5"/>
+              <stop offset="100%" stop-color="#00bfa5" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="rig-terracotta" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#b24d23"/><stop offset="32%" stop-color="#e47c44"/><stop offset="100%" stop-color="#8a3817"/>
+            </linearGradient>
+            <linearGradient id="rig-planter-cream" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#cfc3ad"/><stop offset="35%" stop-color="#f3ead9"/><stop offset="100%" stop-color="#a89a84"/>
+            </linearGradient>
+            <filter id="rig-shadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#15262e" flood-opacity="0.32"/>
+            </filter>
+          </defs>
+
+          <!-- Tall Crooked Wooden Pole (Left) -->
+          <path d="M329 810 Q314 660 296 518 Q284 428 274 352" fill="none" stroke="#2c3336" stroke-width="1.35" stroke-opacity="0.72"/>
+          <path d="M324 812 C311 690 299 572 287 456 C281 408 277 374 273 346" fill="none" stroke="#7a5b42" stroke-width="3" stroke-linecap="round"/>
+          <path d="M312.5 812 C307 724 300 634 290 546 C282 470 273 394 261.5 304 L266.5 304 C279 393 289 469 298 545 C309 633 317 724 323.5 812 Z" fill="url(#rig-pole-wood)" stroke="#442f21" stroke-width="0.9"/>
+          <path d="M254 345 L283 349 L282.5 353.5 L253.5 349.5 Z" fill="url(#rig-pole-wood)" stroke="#442f21" stroke-width="0.75"/>
+          <path d="M258 398 L295 404 L294 409 L257 403 Z" fill="url(#rig-pole-wood)" stroke="#442f21" stroke-width="0.75"/>
+          <rect x="309" y="803" width="21" height="7" rx="1.5" fill="#3a484f"/>
+
+          <!-- Drooping Catenary Wires, Orange Sign, Lamp & 9 Glowing String Lights -->
+          <path d="M 264 304 Q 408 424 555 418 Q 660 412 760 412 Q 860 404 955 388" fill="none" stroke="#252c30" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M 274 368 Q 415 446 565 442 Q 675 436 815 458" fill="none" stroke="#2c3438" stroke-width="1.35" stroke-linecap="round"/>
+          <path d="M 285 438 Q 430 508 590 510 Q 740 508 858 482" fill="none" stroke="#30383c" stroke-width="1.15" stroke-opacity="0.78"/>
+
+          <!-- Orange Paper Sign -->
+          <g class="swing-sign" style="transform-origin: 348px 395px;">
+            <line x1="348" y1="395" x2="348" y2="428" stroke="#2d2620" stroke-width="1.3"/>
+            <path d="M 326 430 Q 349 427 372 429 L 370 473 Q 348 476 325 471 Z" fill="url(#rig-sign-orange)" stroke="#8c2e10" stroke-width="1"/>
+            <circle cx="348" cy="451" r="9.5" fill="#fff0cc" fill-opacity="0.52"/>
+            <circle cx="348" cy="451" r="5" fill="none" stroke="#fff3d4" stroke-width="1.1" stroke-opacity="0.8"/>
+          </g>
+
+          <!-- Vintage Metal Hanging Lamp -->
+          <g class="swing-gentle" style="transform-origin: 435px 404px;">
+            <line x1="435" y1="404" x2="435" y2="420" stroke="#282d30" stroke-width="1.3"/>
+            <path d="M 424 434 C 426 422 431 418 435 418 C 439 418 444 422 446 434 Z" fill="#5e5245" stroke="#1d1916" stroke-width="0.8"/>
+            <circle cx="435" cy="437" r="4" fill="#ffe694" class="bulb-glow-warm"/>
+          </g>
+
+          <!-- 9 Glowing String Lights (Warm Amber & Neon Teal) -->
+          <g transform="translate(310,362)"><circle r="22" fill="url(#rig-glow-warm-grad)" class="bulb-glow-warm"/><rect x="-2" y="-7" width="4" height="4" fill="#23282b"/><circle r="4.2" fill="url(#rig-bulb-core)"/></g>
+          <g transform="translate(390,398)"><circle r="23" fill="url(#rig-glow-teal-grad)" class="bulb-glow-teal"/><rect x="-2" y="-7" width="4" height="4" fill="#23282b"/><circle r="4.2" fill="#b8fff7"/></g>
+          <g transform="translate(476,416)"><circle r="22" fill="url(#rig-glow-warm-grad)" class="bulb-glow-warm"/><rect x="-2" y="-7" width="4" height="4" fill="#23282b"/><circle r="4.2" fill="url(#rig-bulb-core)"/></g>
+          <g transform="translate(555,418)"><circle r="23" fill="url(#rig-glow-teal-grad)" class="bulb-glow-teal"/><rect x="-2" y="-7" width="4" height="4" fill="#23282b"/><circle r="4.2" fill="#b8fff7"/></g>
+          <g transform="translate(642,414)"><circle r="24" fill="url(#rig-glow-warm-grad)" class="bulb-glow-warm"/><rect x="-2" y="-7" width="4" height="4" fill="#23282b"/><circle r="4.4" fill="url(#rig-bulb-core)"/></g>
+          <g transform="translate(726,412)"><circle r="23" fill="url(#rig-glow-teal-grad)" class="bulb-glow-teal"/><rect x="-2" y="-7" width="4" height="4" fill="#23282b"/><circle r="4.2" fill="#b8fff7"/></g>
+          <g transform="translate(808,406)"><circle r="22" fill="url(#rig-glow-warm-grad)" class="bulb-glow-warm"/><rect x="-2" y="-7" width="4" height="4" fill="#23282b"/><circle r="4.2" fill="url(#rig-bulb-core)"/></g>
+          <g transform="translate(888,396)"><circle r="23" fill="url(#rig-glow-teal-grad)" class="bulb-glow-teal"/><rect x="-2" y="-7" width="4" height="4" fill="#23282b"/><circle r="4.2" fill="#b8fff7"/></g>
+          <g transform="translate(508,504)"><circle r="20" fill="url(#rig-glow-warm-grad)" class="bulb-glow-warm"/><rect x="-2" y="-6" width="4" height="3.5" fill="#23282b"/><circle r="3.8" fill="url(#rig-bulb-core)"/></g>
+
+          <!-- Right Weather Vane & Antenna -->
+          <path d="M864 536 L822 560 M866 588 L826 574" stroke="#2a353b" stroke-width="2" stroke-linecap="round"/>
+          <path d="M955 388 Q914 446 860 494" fill="none" stroke="#263136" stroke-width="1.05" stroke-opacity="0.72"/>
+          <path d="M871.5 805 L856.3 472 L859.7 472 L876.5 805 Z" fill="#3a484f"/>
+          <g class="swing-gentle" style="transform-origin: 867px 540px;">
+            <path d="M866 543 L887 547 L884 577 L869 573 Z" fill="#469ca0" stroke="#1d4449" stroke-width="0.9"/>
+          </g>
+          <g class="weather-vane" style="transform-origin: 858px 482px;">
+            <line x1="858" y1="482" x2="858" y2="453" stroke="#242f34" stroke-width="2.1"/>
+            <line x1="841" y1="466" x2="875" y2="466" stroke="#2c383e" stroke-width="1.2"/>
+            <path d="M841 462 C836 462 836 470 841 470 Z" fill="#3a4c54"/>
+            <path d="M875 462 C880 462 880 470 875 470 Z" fill="#516872"/>
+            <line x1="824" y1="482" x2="908" y2="482" stroke="#253036" stroke-width="2.2"/>
+            <path d="M844 482 L822 471 L828 482 L822 493 Z" fill="#36464d"/>
+            <path d="M895 476.5 L914 482 L895 487.5 L899 482 Z" fill="#36464d"/>
+            <circle cx="858" cy="482" r="3.4" fill="#5b7078"/>
+          </g>
+
+          <!-- Rooftop Clutter -->
+          <g filter="url(#rig-shadow)">
+            <!-- Tilted Aqua Glass Bottle -->
+            <g transform="rotate(-17 354 504)">
+              <path d="M342 492 C336 496 335 508 337 518 C338 522 344 524 354 524 C364 524 370 522 371 518 C373 508 372 496 366 492 L360 486 L360 479 L348 479 L348 486 Z" fill="#6ac6cb" fill-opacity="0.72" stroke="#2d6e78" stroke-width="1"/>
+              <rect x="350" y="474" width="8" height="3.5" rx="0.8" fill="#a87c54"/>
+            </g>
+            <!-- Rusty Watering Can -->
+            <g>
+              <path d="M364 528 L366 554" stroke="#303638" stroke-width="1.15"/>
+              <g transform="rotate(-14 365 574)">
+                <path d="M356 564 C356 550 376 550 376 564" fill="none" stroke="#5c301a" stroke-width="2.1"/>
+                <path d="M355 579 L342 563 L345.5 560.5 L356 572 Z" fill="#9c4f28"/>
+                <path d="M354 563 L378 563 L376 590 C376 592.5 356 592.5 356 590 Z" fill="#8f4522" stroke="#3e1e11" stroke-width="0.9"/>
+              </g>
+            </g>
+            <!-- White Woven Planter + Herbs -->
+            <g>
+              <path d="M432 486 C427 478 436 470 443 478 C447 469 456 469 457 478 C463 466 474 467 474 479 C481 471 491 473 488 483 C495 478 499 487 491 494 L434 495 Z" fill="#5e9638"/>
+              <path d="M433 493 C431 507 437 522 446 525 L478 525 C487 522 493 507 491 493 Z" fill="url(#rig-planter-cream)" stroke="#8c7e68" stroke-width="1"/>
+              <rect x="431" y="490" width="62" height="5.5" rx="2.7" fill="#efe6d6" stroke="#8c7e68" stroke-width="0.9"/>
+            </g>
+            <!-- Vintage Rooftop Bicycle -->
+            <g>
+              <circle cx="546" cy="502" r="14" fill="none" stroke="#2c383e" stroke-width="2.1"/>
+              <circle cx="546" cy="502" r="12.2" fill="none" stroke="#c3dde6" stroke-width="1"/>
+              <circle cx="580" cy="502" r="14" fill="none" stroke="#2c383e" stroke-width="2.1"/>
+              <circle cx="580" cy="502" r="12.2" fill="none" stroke="#c3dde6" stroke-width="1"/>
+              <g fill="none" stroke="#9ac0cf" stroke-width="2.1" stroke-linecap="round">
+                <line x1="546" y1="502" x2="561" y2="502"/><line x1="546" y1="502" x2="553" y2="473"/>
+                <line x1="561" y1="502" x2="551" y2="462"/><line x1="561" y1="502" x2="574" y2="472"/>
+                <line x1="573" y1="454" x2="580" y2="502"/>
+              </g>
+              <path d="M543 460 Q551 458 557 462 Q552 464.5 544 463 Z" fill="#8b5a36"/>
+              <path d="M573 454 L571 442 Q570 436 562 438 L556 441" fill="none" stroke="#a8c9d4" stroke-width="2" stroke-linecap="round"/>
+            </g>
+            <!-- Bright Terracotta Pot & Bowls -->
+            <path d="M589 477 L629 477 L623 517 L595 517 Z" fill="url(#rig-terracotta)" stroke="#732e12" stroke-width="0.95"/>
+            <rect x="585" y="469" width="48" height="8.5" rx="1.8" fill="url(#rig-terracotta)" stroke="#732e12" stroke-width="0.95"/>
+            <path d="M635 508 L673 508 C671 516 665 519 654 519 C643 519 637 516 635 508 Z" fill="url(#rig-planter-cream)"/>
+            <!-- Right Rooftop Pots -->
+            <path d="M707 492 C704 480 712 470 721 474 C726 465 738 468 737 479 C742 482 741 491 734 494 Z" fill="#5b9136"/>
+            <path d="M708 492 L734 492 L731 522 L711 522 Z" fill="url(#rig-terracotta)"/>
+            <rect x="728" y="484" width="36" height="40" rx="2" fill="url(#rig-planter-cream)" stroke="#82755f" stroke-width="0.9"/>
+            <path d="M754 484 C758 466 774 456 786 466 C794 466 800 478 792 488 Z" fill="#639a3b"/>
+            <path d="M764 490 L794 490 L790 522 L768 522 Z" fill="url(#rig-terracotta)"/>
+          </g>
+        </svg>
+      </div>
+
+      <!-- LAYER 8: FOREGROUND DECK & PLATFORM POTTED PLANTS -->
+      <div id="layer-plants" class="depth-layer">
+        <svg id="svg-plants" viewBox="0 0 1200 1400" xmlns="http://www.w3.org/2000/svg" overflow="visible">
+          <defs>
+            <radialGradient id="plt-shadow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#142329" stop-opacity="0.62"/><stop offset="100%" stop-color="#1A2E35" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="plt-terra" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#E48B54"/><stop offset="30%" stop-color="#D1703B"/><stop offset="100%" stop-color="#6B2E14"/>
+            </linearGradient>
+            <linearGradient id="plt-terra-rim" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#F0A06B"/><stop offset="38%" stop-color="#D87A45"/><stop offset="100%" stop-color="#763317"/>
+            </linearGradient>
+            <linearGradient id="plt-teal-bucket" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#87C7C0"/><stop offset="35%" stop-color="#5DA59E"/><stop offset="100%" stop-color="#295655"/>
+            </linearGradient>
+            <linearGradient id="plt-cream-pot" x1="0%" y1="0%" x2="100%" y2="15%">
+              <stop offset="0%" stop-color="#F7F2E3"/><stop offset="50%" stop-color="#E4DAC2"/><stop offset="100%" stop-color="#8A7E67"/>
+            </linearGradient>
+            <linearGradient id="plt-wood-box" x1="0%" y1="0%" x2="100%" y2="15%">
+              <stop offset="0%" stop-color="#A8744A"/><stop offset="48%" stop-color="#8B5A34"/><stop offset="100%" stop-color="#4D2D16"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Upper Deck Left Plants -->
+          <g id="plt-upper-deck-left">
+            <ellipse cx="365" cy="806.5" rx="30" ry="4.5" fill="url(#plt-shadow)"/>
+            <ellipse cx="412" cy="806.5" rx="18" ry="3.5" fill="url(#plt-shadow)"/>
+            <ellipse cx="463" cy="806.5" rx="22" ry="3.8" fill="url(#plt-shadow)"/>
+            <!-- Procedural Botanical Foliage Container for Upper-Left Flowered Plant -->
+            <g id="botanical-deck-left" class="plant-sway" style="transform-origin: 365px 768px;"></g>
+            <!-- Terracotta Pot -->
+            <path d="M341.5,774 L388.5,774 L383.5,805.2 Q365,807.2 346.5,805.2 Z" fill="url(#plt-terra)"/>
+            <path d="M338,767.5 Q365,764.8 392,767.5 L391.2,775 Q365,777.5 338.8,775 Z" fill="url(#plt-terra-rim)"/>
+            <!-- Vintage Round Clock/Gauge -->
+            <circle cx="412" cy="790.5" r="15.2" fill="#68858E" stroke="#2F444B" stroke-width="1"/>
+            <circle cx="412" cy="790.5" r="11.6" fill="#EDF2EA"/>
+            <line x1="412" y1="790.5" x2="412" y2="783.6" stroke="#26383E" stroke-width="1.3" stroke-linecap="round"/>
+            <line x1="412" y1="790.5" x2="417.2" y2="792.4" stroke="#26383E" stroke-width="1.1" stroke-linecap="round"/>
+            <!-- Small Teal Pot -->
+            <g id="botanical-deck-left-small"></g>
+            <path d="M446,781 L480,781 L476.5,805.2 Q463,806.8 449.5,805.2 Z" fill="url(#plt-teal-bucket)"/>
+            <path d="M444,776.8 Q463,775 482,776.8 L481.4,782 Q463,783.6 444.6,782 Z" fill="url(#plt-teal-bucket)"/>
+          </g>
+
+          <!-- Upper Deck Right Plants -->
+          <g id="plt-upper-deck-right">
+            <ellipse cx="750" cy="806.5" rx="30" ry="4.5" fill="url(#plt-shadow)"/>
+            <ellipse cx="892" cy="806.5" rx="32" ry="4.5" fill="url(#plt-shadow)"/>
+            <path d="M638.5,794.5 Q641,805.2 658,806 Q675,805.2 677.5,794.5 Q658,798.2 638.5,794.5 Z" fill="url(#plt-terra)"/>
+            <path d="M685.5,786.5 Q684.5,798 689,805.2 Q701,807 713,805.2 Q717.5,798 716.5,786.5 Z" fill="#60B6B5"/>
+            <path d="M726,762 L774,762 L769,805 Q750,807.5 731,805 Z" fill="url(#plt-terra)"/>
+            <path d="M722,753.8 Q750,750.8 778,753.8 L777,763.2 Q750,766.2 723,763.2 Z" fill="url(#plt-terra-rim)"/>
+            <!-- Procedural Botanical Foliage Container for Upper-Right Airy Treelet -->
+            <g id="botanical-deck-right" class="plant-sway" style="transform-origin: 892px 760px;"></g>
+            <path d="M816,762 L862,762 L857.5,805.2 Q839,807 820.5,805.2 Z" fill="#9B5634"/>
+            <path d="M866,762 L918,762 L913,805 Q892,807.5 871,805 Z" fill="url(#plt-teal-bucket)" stroke="#234847" stroke-width="0.9"/>
+            <path d="M863,757 Q892,754.5 921,757 L920,763 Q892,765.5 864,763 Z" fill="url(#plt-teal-bucket)"/>
+          </g>
+
+          <!-- Lower Platform Front-Left Planter Cluster -->
+          <g id="plt-lower-left-cluster">
+            <ellipse cx="295" cy="1084" rx="84" ry="8" fill="url(#plt-shadow)"/>
+            <g id="botanical-plat-left" class="plant-sway" style="transform-origin: 290px 1068px;"></g>
+            <path d="M221,1054 L265,1054 L260,1083 Q243,1085.5 226,1083 Z" fill="url(#plt-cream-pot)" stroke="#827762" stroke-width="0.9"/>
+            <path d="M218,1050 Q243,1047.8 268,1050 L267,1055.5 Q243,1057.8 219,1055.5 Z" fill="url(#plt-cream-pot)"/>
+            <path d="M276,1056 L320,1056 L315,1083 Q298,1085 281,1083 Z" fill="url(#plt-terra)"/>
+            <path d="M273,1051 Q298,1049 323,1051 L322,1057 Q298,1059 274,1057 Z" fill="url(#plt-terra-rim)"/>
+            <path d="M328,1062 L364,1062 L360,1083 Q346,1085 332,1083 Z" fill="#9B5634"/>
+          </g>
+
+          <!-- Lower Platform Front-Right Planter Box & Bush -->
+          <g id="plt-lower-right-cluster">
+            <ellipse cx="842" cy="1055" rx="42" ry="7" fill="url(#plt-shadow)"/>
+            <ellipse cx="925" cy="1086" rx="58" ry="7.5" fill="url(#plt-shadow)"/>
+            <g id="botanical-plat-right-bush" class="plant-sway" style="transform-origin: 842px 1020px;"></g>
+            <path d="M820,1018 L866,1018 L861,1054 Q843,1056.5 825,1054 Z" fill="#9B5634" stroke="#4d2817" stroke-width="0.9"/>
+
+            <g id="botanical-plat-right-box"></g>
+            <path d="M886,1038 L906,1038 L904,1050 L888,1050 Z" fill="url(#plt-terra)"/>
+            <path d="M936,1038 L956,1038 L954,1050 L938,1050 Z" fill="url(#plt-terra)"/>
+            <rect x="876" y="1048" width="98" height="36" fill="url(#plt-wood-box)" stroke="#3d2311" stroke-width="1"/>
+            <line x1="876" y1="1060" x2="974" y2="1060" stroke="#3d2311" stroke-width="1"/>
+            <line x1="876" y1="1072" x2="974" y2="1072" stroke="#3d2311" stroke-width="1"/>
+            <rect x="874" y="1046" width="8" height="40" fill="#5e391e" stroke="#361f0f" stroke-width="0.9"/>
+            <rect x="968" y="1046" width="8" height="40" fill="#5e391e" stroke="#361f0f" stroke-width="0.9"/>
+            <rect x="873" y="1044" width="104" height="5" rx="1" fill="#9c6b43" stroke="#3d2311" stroke-width="0.8"/>
+          </g>
+        </svg>
+      </div>
+
+    </div>
+  </main>
+
+  <div id="atmosphere-haze" aria-hidden="true"></div>
+
+  <button id="day-night-btn" type="button" aria-pressed="false" aria-label="Switch to Night Mode" title="Toggle Day / Night (N)">
+    <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="4.5"></circle>
+      <line x1="12" y1="2.5" x2="12" y2="5"></line><line x1="12" y1="19" x2="12" y2="21.5"></line>
+      <line x1="4.9" y1="4.9" x2="6.7" y2="6.7"></line><line x1="17.3" y1="17.3" x2="19.1" y2="19.1"></line>
+      <line x1="2.5" y1="12" x2="5" y2="12"></line><line x1="19" y1="12" x2="21.5" y2="12"></line>
+      <line x1="4.9" y1="19.1" x2="6.7" y2="17.3"></line><line x1="17.3" y1="6.7" x2="19.1" y2="4.9"></line>
+    </svg>
+    <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"></path>
+    </svg>
+    <span class="label">Night</span>
+  </button>
+
+  <div id="interaction-hint" aria-hidden="true">Move or drag to explore · Press N for night</div>
+
+  <script>
+    /**
+     * ==========================================================================
+     * 1. Procedural Botanical Foliage & Starfield Builder (Pure Inline SVG DOM)
+     * Builds ~420 feathery, lacy, sunlit botanical leaf sprigs for the rooftop
+     * tree and lush deck/platform plants so foliage looks genuinely painterly.
+     * ==========================================================================
+     */
+    (function buildBotanicalSVG() {
+      const NS = 'http://www.w3.org/2000/svg';
+      function el(tag, attrs, parent) {
+        const node = document.createElementNS(NS, tag);
+        for (const k in attrs) node.setAttribute(k, attrs[k]);
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      // Deterministic PRNG for consistent museum-grade botanical composition
+      let seed = 133742;
+      function rand() {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      }
+
+      // A. Build Night Starfield
+      const starSvg = document.getElementById('starfield');
+      if (starSvg) {
+        for (let i = 0; i < 85; i++) {
+          const cx = (rand() * 1600).toFixed(1);
+          const cy = (rand() * 540).toFixed(1);
+          const r = (0.6 + rand() * 1.5).toFixed(2);
+          const op = (0.25 + rand() * 0.7).toFixed(2);
+          el('circle', { cx, cy, r, fill: i % 5 === 0 ? '#a8f8ff' : '#fff8e2', opacity: op }, starSvg);
+        }
+      }
+
+      // B. Build Feathery Lacy Rooftop Tree Canopy (4 Sway Groups)
+      const backHost = document.getElementById('tree-foliage-back');
+      const frontHost = document.getElementById('tree-foliage-front');
+
+      function addLeafSprig(parent, x, y, scale, angleDeg, color, opacity) {
+        // Organic 5-leaf botanical twig sprig path
+        const g = el('g', {
+          transform: `translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${angleDeg.toFixed(1)}) scale(${scale.toFixed(2)})`,
+          fill: color,
+          opacity: opacity.toFixed(2),
+        }, parent);
+        el('path', {
+          d: 'M0,0 C-5,-8 -14,-11 -21,-7 C-16,-1 -8,2 0,0 ' +
+             'M0,0 C5,-9 15,-12 22,-7 C17,-1 9,2 0,0 ' +
+             'M0,-2 C-4,-12 -2,-23 3,-30 C8,-22 8,-11 0,-2 ' +
+             'M-2,2 C-11,0 -19,4 -24,10 C-16,12 -7,9 -2,2 ' +
+             'M2,2 C11,0 19,4 24,10 C16,12 7,9 2,2 Z'
+        }, g);
+      }
+
+      // Crown cluster centers: [cx, cy, rx, ry, swayIndex, sunBias(0..1)]
+      const crownZones = [
+        // Left sunlit crown
+        [480, 265, 82, 54, 1, 0.92],
+        [545, 222, 86, 56, 1, 0.95],
+        [512, 338, 68, 42, 1, 0.65],
+        // Center-top tall spire
+        [668, 178, 92, 62, 2, 0.96],
+        [626, 246, 84, 54, 2, 0.78],
+        [726, 218, 86, 56, 2, 0.75],
+        // Upper & outer right sweeping crown
+        [818, 258, 92, 58, 3, 0.68],
+        [898, 316, 86, 52, 3, 0.52],
+        [776, 326, 76, 46, 3, 0.45],
+        // Lower-right pendant boughs
+        [814, 392, 74, 46, 4, 0.36],
+        [726, 352, 66, 42, 4, 0.42],
+      ];
+
+      const backColors = ['#153d25', '#1d4d2e', '#235a34', '#2a683a'];
+      const midColors = ['#347832', '#428a35', '#519d39', '#61ab3b'];
+      const sunColors = ['#8cc23c', '#a9d449', '#c4e35c', '#daf074'];
+
+      const backGroups = [1, 2, 3, 4].map(i => el('g', { class: `canopy-sway-${i}` }, backHost));
+      const frontGroups = [1, 2, 3, 4].map(i => el('g', { class: `canopy-sway-${i}` }, frontHost));
+
+      for (const [cx, cy, rx, ry, swayIdx, sunBias] of crownZones) {
+        const bg = backGroups[swayIdx - 1];
+        const fg = frontGroups[swayIdx - 1];
+
+        // 0. Soft painterly underpainting volume cushion so canopy feels lush & full
+        el('ellipse', {
+          cx: cx.toFixed(1),
+          cy: (cy + 6).toFixed(1),
+          rx: (rx * 0.72).toFixed(1),
+          ry: (ry * 0.72).toFixed(1),
+          fill: '#1e522e',
+          opacity: '0.52'
+        }, bg);
+
+        // 1. Deep shaded back sprigs (15 per zone)
+        for (let i = 0; i < 15; i++) {
+          const a = rand() * Math.PI * 2;
+          const dist = Math.pow(rand(), 0.6) * 0.92;
+          const x = cx + Math.cos(a) * rx * dist;
+          const y = cy + Math.sin(a) * ry * dist + 10;
+          const col = backColors[Math.floor(rand() * backColors.length)];
+          addLeafSprig(bg, x, y, 0.72 + rand() * 0.55, rand() * 360, col, 0.88 + rand() * 0.12);
+        }
+
+        // 2. Mid-tone emerald sprigs (16 per zone)
+        for (let i = 0; i < 16; i++) {
+          const a = rand() * Math.PI * 2;
+          const dist = Math.pow(rand(), 0.55) * 0.96;
+          const x = cx + Math.cos(a) * rx * dist;
+          const y = cy + Math.sin(a) * ry * dist;
+          const col = midColors[Math.floor(rand() * midColors.length)];
+          addLeafSprig(fg, x, y, 0.65 + rand() * 0.52, rand() * 360, col, 0.86 + rand() * 0.14);
+        }
+
+        // 3. Sunlit golden-lime upper-left crown highlights (11 per zone)
+        const sunCount = Math.round(7 + sunBias * 8);
+        for (let i = 0; i < sunCount; i++) {
+          const a = -Math.PI * 0.95 + rand() * Math.PI * 1.15; // biased upper-left
+          const dist = 0.25 + rand() * 0.78;
+          const x = cx + Math.cos(a) * rx * dist - 8;
+          const y = cy + Math.sin(a) * ry * dist - 8;
+          const col = sunColors[Math.floor(rand() * sunColors.length)];
+          addLeafSprig(fg, x, y, 0.52 + rand() * 0.44, rand() * 360, col, 0.82 + rand() * 0.18);
+        }
+      }
+
+      // C. Upper Deck Left Tall Leafy Plant with Warm Yellow-Gold Blossoms
+      const deckLeft = document.getElementById('botanical-deck-left');
+      if (deckLeft) {
+        const stems = [
+          'M363,768 C355,738 342,712 330,680',
+          'M365,768 C362,732 364,696 372,652',
+          'M368,768 C378,736 392,708 410,678',
+          'M360,766 C346,746 332,728 322,712',
+        ];
+        stems.forEach(d => el('path', { d, stroke: '#355924', 'stroke-width': '2', fill: 'none', 'stroke-linecap': 'round' }, deckLeft));
+        for (let i = 0; i < 24; i++) {
+          const x = 330 + rand() * 76;
+          const y = 694 + rand() * 72;
+          const col = i < 8 ? '#285226' : (i < 17 ? '#4d8a34' : '#8ec442');
+          addLeafSprig(deckLeft, x, y, 0.36 + rand() * 0.25, rand() * 360, col, 0.92);
+        }
+        // Sunlit yellow-gold blossoms at crown
+        const flowers = [
+          [335, 676], [352, 658], [372, 646], [388, 654], [406, 672],
+          [364, 670], [380, 676], [418, 686], [344, 688], [396, 666]
+        ];
+        flowers.forEach(([fx, fy]) => {
+          el('circle', { cx: fx, cy: fy, r: (5 + rand() * 3.5).toFixed(1), fill: '#f6cb42', opacity: '0.94' }, deckLeft);
+          el('circle', { cx: fx - 1.5, cy: fy - 1.5, r: '2.6', fill: '#fff5ab' }, deckLeft);
+        });
+      }
+
+      // Small teal pot foliage on upper deck left
+      const deckLeftSmall = document.getElementById('botanical-deck-left-small');
+      if (deckLeftSmall) {
+        for (let i = 0; i < 8; i++) {
+          addLeafSprig(deckLeftSmall, 450 + rand() * 26, 750 + rand() * 24, 0.32 + rand() * 0.16, rand() * 360, i % 2 ? '#4f8c35' : '#85bd40', 0.9);
+        }
+      }
+
+      // D. Upper Deck Right Airy Branching Shrub in Teal Bucket
+      const deckRight = document.getElementById('botanical-deck-right');
+      if (deckRight) {
+        const branches = [
+          'M892,762 C890,736 894,704 906,654',
+          'M892,750 C876,732 856,716 826,690',
+          'M894,742 C914,724 942,704 982,668',
+          'M896,724 C920,716 948,712 978,704',
+          'M896,712 C882,692 868,676 858,660',
+        ];
+        branches.forEach(d => el('path', { d, stroke: '#4a3d28', 'stroke-width': '2.4', fill: 'none', 'stroke-linecap': 'round' }, deckRight));
+        for (let i = 0; i < 36; i++) {
+          const x = 824 + rand() * 162;
+          const y = 650 + rand() * 108;
+          const col = i < 12 ? '#27572b' : (i < 26 ? '#4e8f35' : '#96cc44');
+          addLeafSprig(deckRight, x, y, 0.34 + rand() * 0.24, rand() * 360, col, 0.92);
+        }
+      }
+
+      // E. Lower Platform Front-Left Lush Ferns & Grasses
+      const platLeft = document.getElementById('botanical-plat-left');
+      if (platLeft) {
+        for (let i = 0; i < 28; i++) {
+          const bx = 224 + rand() * 136;
+          const h = 44 + rand() * 68;
+          const tilt = (rand() - 0.5) * 44;
+          const col = i < 9 ? '#265429' : (i < 20 ? '#4d8e36' : '#98ce46');
+          el('path', {
+            d: `M${bx.toFixed(1)},1060 Q${(bx + tilt * 0.5).toFixed(1)},${(1060 - h * 0.6).toFixed(1)} ${(bx + tilt).toFixed(1)},${(1060 - h).toFixed(1)}`,
+            stroke: col, 'stroke-width': (2 + rand() * 1.8).toFixed(1), fill: 'none', 'stroke-linecap': 'round'
+          }, platLeft);
+          addLeafSprig(platLeft, bx + tilt * 0.8, 1060 - h * 0.8, 0.32 + rand() * 0.22, rand() * 360, col, 0.92);
+        }
+      }
+
+      // F. Lower Platform Front-Right Bush & Herb Box
+      const platRightBush = document.getElementById('botanical-plat-right-bush');
+      if (platRightBush) {
+        for (let i = 0; i < 26; i++) {
+          const a = rand() * Math.PI * 2;
+          const r = Math.pow(rand(), 0.6) * 34;
+          const x = 842 + Math.cos(a) * r;
+          const y = 994 + Math.sin(a) * (r * 0.82);
+          const col = i < 9 ? '#235228' : (i < 19 ? '#4b8c35' : '#92c942');
+          addLeafSprig(platRightBush, x, y, 0.36 + rand() * 0.24, rand() * 360, col, 0.94);
+        }
+      }
+
+      const platRightBox = document.getElementById('botanical-plat-right-box');
+      if (platRightBox) {
+        for (let i = 0; i < 16; i++) {
+          const x = 884 + rand() * 82;
+          const y = 1026 + rand() * 18;
+          const col = i % 3 === 0 ? '#92c942' : '#4a8a35';
+          addLeafSprig(platRightBox, x, y, 0.3 + rand() * 0.16, rand() * 360, col, 0.94);
+        }
+      }
+    })();
+
+    /**
+     * ==========================================================================
+     * 2. WaterAndParticlesEngine (Canvas Water Reflection, Ripples & Particles)
+     * Seamless horizon blend + soft rippled shack/cloud mirror + dust/fireflies
+     * ==========================================================================
+     */
+    class WaterAndParticlesEngine {
+      constructor(canvasOrId = 'fx-canvas', initialState = {}) {
+        this.canvas = document.getElementById(canvasOrId);
+        this.ctx = this.canvas.getContext('2d', { alpha: true });
+
+        const prefersReduced = window.matchMedia &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        this.state = {
+          rotX: 0,
+          rotY: 0,
+          stageRect: null,
+          isNight: false,
+          nightFactor: initialState.isNight ? 1 : 0,
+          reducedMotion: prefersReduced,
+          ...initialState,
+        };
+
+        this._width = 0;
+        this._height = 0;
+        this._lastTime = performance.now();
+        this._elapsed = 0;
+
+        this._glowSprites = {};
+        this._dustMotes = [];
+        this._fireflies = [];
+        this._shimmerLines = [];
+        this._lightStreaks = [];
+
+        this._buildGlowSprites();
+        this._dayReflCanvas = this._createShackReflectionSprite(false);
+        this._nightReflCanvas = this._createShackReflectionSprite(true);
+        this._initLightStreaks();
+        this.resize();
+        this._initPools();
+
+        window.addEventListener('resize', () => this.resize(), { passive: true });
+      }
+
+      resize() {
+        const vw = window.innerWidth || 1200;
+        const vh = window.innerHeight || 800;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this._width = vw;
+        this._height = vh;
+        this.canvas.width = Math.max(1, Math.floor(vw * dpr));
+        this.canvas.height = Math.max(1, Math.floor(vh * dpr));
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      render(timestamp = performance.now(), stateOverride = null) {
+        if (stateOverride) Object.assign(this.state, stateOverride);
+
+        const dt = Math.min(Math.max((timestamp - this._lastTime) / 1000, 0), 0.05);
+        this._lastTime = timestamp;
+
+        const nf = this._clamp(this.state.nightFactor, 0, 1);
+        const reduced = !!this.state.reducedMotion;
+        if (!reduced) this._elapsed += dt;
+
+        const ctx = this.ctx;
+        const vw = this._width;
+        const vh = this._height;
+        const stageRect = this._resolveStageRect();
+
+        ctx.clearRect(0, 0, vw, vh);
+        this._renderWaterSystem(ctx, vw, vh, stageRect, nf, reduced, this._elapsed);
+        this._updateAndRenderParticles(ctx, vw, vh, nf, reduced, dt, this._elapsed);
+      }
+
+      _resolveStageRect() {
+        if (this.state.stageRect) return this.state.stageRect;
+        const w = Math.min(this._width * 0.96, this._height * 0.96 * (1200 / 1400));
+        const h = w * (1400 / 1200);
+        return { left: (this._width - w) * 0.5, top: (this._height - h) * 0.5, width: w, height: h };
+      }
+
+      _renderWaterSystem(ctx, vw, vh, stageRect, nf, reduced, t) {
+        const horizonY = stageRect.top + stageRect.height * (1040 / 1400);
+        const waterlineY = stageRect.top + stageRect.height * (1136 / 1400);
+        if (horizonY >= vh) return;
+
+        const waterH = vh - horizonY;
+        const parallaxX = (this.state.rotY || 0) * 1.4;
+        const parallaxY = (this.state.rotX || 0) * 0.55;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, horizonY - 24, vw, waterH + 24);
+        ctx.clip();
+
+        // Seamless glassy sky-to-water mist transition (NO hard horizontal line!)
+        const grad = ctx.createLinearGradient(0, horizonY - 24, 0, vh);
+        grad.addColorStop(0, this._lerpRgba([164, 240, 240, 0], [18, 68, 94, 0], nf));
+        grad.addColorStop(0.10, this._lerpRgba([158, 238, 240, 0.52], [18, 64, 92, 0.58], nf));
+        grad.addColorStop(0.28, this._lerpRgba([76, 198, 218, 0.84], [10, 38, 64, 0.88], nf));
+        grad.addColorStop(0.62, this._lerpRgba([28, 148, 176, 0.94], [6, 22, 44, 0.96], nf));
+        grad.addColorStop(1, this._lerpRgba([12, 92, 120, 0.98], [3, 12, 26, 0.99], nf));
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, horizonY - 24, vw, waterH + 24);
+
+        this._renderCloudReflections(ctx, vw, horizonY, waterH, nf, reduced, t, parallaxX);
+        this._renderShackReflection(ctx, stageRect, waterlineY, nf, reduced, t, parallaxX, parallaxY);
+
+        if (nf > 0.01) {
+          this._renderNightLightStreaks(ctx, stageRect, waterlineY, nf, reduced, t, parallaxX);
+        }
+        this._renderWaterShimmers(ctx, vw, horizonY, waterH, nf, reduced, t);
+
+        ctx.restore();
+      }
+
+      _renderCloudReflections(ctx, vw, horizonY, waterH, nf, reduced, t, parallaxX) {
+        const waveShift = reduced ? 0 : Math.sin(t * 0.6) * 7;
+        const cloudColor = this._lerpRgba([238, 254, 255, 0.42], [48, 92, 134, 0.24], nf);
+        const cloudFade = this._lerpRgba([238, 254, 255, 0], [48, 92, 134, 0], nf);
+
+        const puffs = [
+          { x: vw * 0.08, y: horizonY + waterH * 0.25, rx: vw * 0.24, ry: waterH * 0.36 },
+          { x: vw * 0.22, y: horizonY + waterH * 0.16, rx: vw * 0.17, ry: waterH * 0.24 },
+          { x: vw * 0.92, y: horizonY + waterH * 0.26, rx: vw * 0.25, ry: waterH * 0.36 },
+          { x: vw * 0.78, y: horizonY + waterH * 0.16, rx: vw * 0.17, ry: waterH * 0.24 },
+        ];
+
+        for (let i = 0; i < puffs.length; i++) {
+          const p = puffs[i];
+          const cx = p.x + parallaxX * 0.4 + (i % 2 === 0 ? waveShift : -waveShift * 0.7);
+          const r = Math.max(p.rx, p.ry, 1);
+          ctx.save();
+          ctx.translate(cx, p.y);
+          ctx.scale(p.rx / r, p.ry / r);
+          const g = ctx.createRadialGradient(0, 0, r * 0.06, 0, 0, r);
+          g.addColorStop(0, cloudColor);
+          g.addColorStop(1, cloudFade);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      _renderShackReflection(ctx, stageRect, waterlineY, nf, reduced, t, parallaxX, parallaxY) {
+        const reflW = stageRect.width * 0.92;
+        const reflH = stageRect.height * (310 / 1400);
+        const baseX = stageRect.left + (stageRect.width - reflW) * 0.5 + parallaxX * 0.85;
+        const baseY = waterlineY + parallaxY * 0.35;
+
+        const shadowW = stageRect.width * 0.74;
+        const shadowX = stageRect.left + (stageRect.width - shadowW) * 0.5 + parallaxX * 0.7;
+        const shadowGrad = ctx.createLinearGradient(0, baseY - 2, 0, baseY + Math.max(14, reflH * 0.12));
+        shadowGrad.addColorStop(0, this._lerpRgba([6, 38, 52, 0.62], [2, 8, 18, 0.8], nf));
+        shadowGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = shadowGrad;
+        ctx.fillRect(shadowX, baseY - 2, shadowW, Math.max(14, reflH * 0.12));
+
+        if (reduced) {
+          ctx.save();
+          if (nf < 0.99) { ctx.globalAlpha = 0.68 * (1 - nf); ctx.drawImage(this._dayReflCanvas, baseX, baseY, reflW, reflH); }
+          if (nf > 0.01) { ctx.globalAlpha = 0.76 * nf; ctx.drawImage(this._nightReflCanvas, baseX, baseY, reflW, reflH); }
+          ctx.restore();
+          return;
+        }
+
+        const srcW = this._dayReflCanvas.width;
+        const srcH = this._dayReflCanvas.height;
+        const slices = 72;
+        const dstStripH = reflH / slices;
+        const srcStripH = srcH / slices;
+
+        ctx.save();
+        for (let i = 0; i < slices; i++) {
+          const p = i / slices;
+          const sy = i * srcStripH;
+          const dy = baseY + i * dstStripH;
+          const amp = (0.9 + p * 7.8) * (reflW / 900);
+          const dx = Math.sin(p * 16.0 - t * 2.0) * amp + Math.sin(p * 32.0 + t * 2.9 + 1.2) * (amp * 0.4);
+          const fade = Math.pow(1 - p, 0.62);
+
+          if (nf < 0.99) {
+            ctx.globalAlpha = 0.68 * (1 - nf) * fade;
+            ctx.drawImage(this._dayReflCanvas, 0, sy, srcW, srcStripH + 0.6, baseX + dx, dy, reflW, dstStripH + 0.8);
+          }
+          if (nf > 0.01) {
+            ctx.globalAlpha = 0.76 * nf * fade;
+            ctx.drawImage(this._nightReflCanvas, 0, sy, srcW, srcStripH + 0.6, baseX + dx, dy, reflW, dstStripH + 0.8);
+          }
+        }
+        ctx.restore();
+      }
+
+      _renderNightLightStreaks(ctx, stageRect, waterlineY, nf, reduced, t, parallaxX) {
+        const reflW = stageRect.width;
+        const reflH = stageRect.height * (285 / 1400);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const s of this._lightStreaks) {
+          const cx = stageRect.left + s.nx * reflW + parallaxX * 0.85;
+          const startY = waterlineY + s.startOffset * reflH;
+          const len = s.length * reflH;
+          const pulse = reduced ? 0.82 : 0.68 + 0.32 * Math.sin(t * s.pulseSpeed + s.phase);
+          for (let b = 0; b < s.bands; b++) {
+            const p = b / s.bands;
+            const y = startY + p * len;
+            const wave = reduced ? 0 : Math.sin(p * 14 - t * (2.5 + s.speedBias) + s.phase) * (2.2 + p * 10);
+            const w = s.baseWidth * (1 + p * 1.4);
+            const h = Math.max(1.4, (len / s.bands) * 0.5);
+            const alpha = nf * s.intensity * pulse * (1 - p * 0.86);
+            ctx.fillStyle = s.isTeal ? `rgba(63,255,224,${alpha.toFixed(3)})` : `rgba(255,198,96,${alpha.toFixed(3)})`;
+            ctx.fillRect(cx + wave - w * 0.5, y, w, h);
+          }
+        }
+        ctx.restore();
+      }
+
+      _renderWaterShimmers(ctx, vw, horizonY, waterH, nf, reduced, t) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const s of this._shimmerLines) {
+          if (!reduced) {
+            s.x += s.vx * 0.016;
+            if (s.x - s.len > vw) s.x = -s.len;
+            if (s.x + s.len < 0) s.x = vw + s.len;
+          }
+          const y = horizonY + s.ny * waterH;
+          const twinkle = reduced ? 0.5 : 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(t * s.twinkleSpeed + s.phase), 2);
+          const alpha = s.alpha * twinkle * (1 - s.ny * 0.55);
+          const col = this._lerpRgba([255, 248, 222, alpha], [152, 232, 255, alpha * 0.78], nf);
+          const g = ctx.createLinearGradient(s.x - s.len * 0.5, y, s.x + s.len * 0.5, y);
+          g.addColorStop(0, 'rgba(255,255,255,0)');
+          g.addColorStop(0.5, col);
+          g.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(s.x - s.len * 0.5, y, s.len, s.thickness);
+        }
+        ctx.restore();
+      }
+
+      _updateAndRenderParticles(ctx, vw, vh, nf, reduced, dt, t) {
+        const px = (this.state.rotY || 0) * 1.1;
+        const py = (this.state.rotX || 0) * 0.8;
+
+        const dayAlpha = 1 - nf;
+        if (dayAlpha > 0.01) {
+          ctx.save();
+          for (const p of this._dustMotes) {
+            if (!reduced) {
+              p.x += (p.vx + Math.sin(t * p.bobFreq + p.phase) * 6) * dt;
+              p.y += p.vy * dt;
+              if (p.y < -12) { p.y = vh + 10; p.x = Math.random() * vw; }
+              if (p.x > vw + 12) p.x = -10;
+              if (p.x < -12) p.x = vw + 10;
+            }
+            const twinkle = reduced ? 0.7 : 0.45 + 0.55 * Math.sin(t * p.twinkleSpeed + p.phase);
+            const alpha = p.baseAlpha * twinkle * dayAlpha;
+            if (alpha <= 0.01) continue;
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(this._glowSprites.dust, p.x + px * p.depth - p.size * 2.2, p.y + py * p.depth - p.size * 2.2, p.size * 4.4, p.size * 4.4);
+          }
+          ctx.restore();
+        }
+
+        if (nf > 0.01) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          for (const f of this._fireflies) {
+            if (!reduced) {
+              f.angle += (Math.sin(t * f.turnFreq + f.phase) * 1.45 + f.turnBias) * dt;
+              f.x += Math.cos(f.angle) * f.speed * dt;
+              f.y += Math.sin(f.angle) * f.speed * dt - 3 * dt;
+              if (f.x < -28) f.x = vw + 28; else if (f.x > vw + 28) f.x = -28;
+              if (f.y < -28) f.y = vh + 28; else if (f.y > vh + 28) f.y = -28;
+            }
+            const pulse = reduced ? 0.72 : 0.22 + 0.78 * Math.pow(0.5 + 0.5 * Math.sin(t * f.pulseSpeed + f.phase), 2.2);
+            const alpha = f.baseAlpha * pulse * nf;
+            if (alpha <= 0.01) continue;
+            const haloR = f.radius * (reduced ? 4.8 : 4.2 + pulse * 2.6);
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(f.isTeal ? this._glowSprites.teal : this._glowSprites.amber, f.x + px * f.depth - haloR, f.y + py * f.depth - haloR, haloR * 2, haloR * 2);
+            ctx.globalAlpha = Math.min(1, alpha * 1.25);
+            ctx.fillStyle = f.isTeal ? '#d8fff8' : '#fff6d8';
+            ctx.beginPath();
+            ctx.arc(f.x + px * f.depth, f.y + py * f.depth, f.radius * 0.55, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      _buildGlowSprites() {
+        const make = (stops) => {
+          const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+          const g = c.getContext('2d');
+          const rad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+          stops.forEach(([o, col]) => rad.addColorStop(o, col));
+          g.fillStyle = rad; g.fillRect(0, 0, 64, 64);
+          return c;
+        };
+        this._glowSprites.dust = make([[0, 'rgba(255,250,226,1)'], [0.35, 'rgba(255,228,162,0.62)'], [1, 'rgba(255,214,130,0)']]);
+        this._glowSprites.amber = make([[0, 'rgba(255,245,205,1)'], [0.25, 'rgba(255,207,107,0.85)'], [1, 'rgba(255,174,58,0)']]);
+        this._glowSprites.teal = make([[0, 'rgba(225,255,250,1)'], [0.25, 'rgba(63,255,224,0.85)'], [1, 'rgba(28,210,195,0)']]);
+      }
+
+      _createShackReflectionSprite(isNight) {
+        const w = 520, h = 360;
+        const raw = document.createElement('canvas'); raw.width = w; raw.height = h;
+        const ctx = raw.getContext('2d');
+
+        // Raft edge + planters
+        ctx.fillStyle = isNight ? '#112536' : '#587b84';
+        ctx.fillRect(46, 0, 428, 18);
+        ctx.fillStyle = isNight ? '#0e343a' : '#4a8536';
+        this._blob(ctx, 98, 28, 38, 20); this._blob(ctx, 405, 28, 34, 18);
+        ctx.fillStyle = isNight ? '#4c2c1c' : '#ba693b';
+        ctx.fillRect(386, 12, 46, 12); ctx.fillRect(72, 14, 28, 10);
+
+        // Stilts & Ladder
+        ctx.fillStyle = isNight ? 'rgba(4,12,22,0.78)' : 'rgba(20,48,58,0.5)';
+        ctx.fillRect(156, 18, 208, 76);
+        ctx.fillStyle = isNight ? '#172736' : '#524436';
+        ctx.fillRect(166, 16, 11, 84); ctx.fillRect(194, 16, 9, 84);
+        ctx.fillRect(326, 16, 11, 84); ctx.fillRect(352, 16, 10, 84);
+        ctx.fillStyle = isNight ? '#1f3344' : '#7a6c5a';
+        ctx.fillRect(236, 16, 6, 84); ctx.fillRect(278, 16, 6, 84);
+        for (let ry = 26; ry <= 88; ry += 12) ctx.fillRect(240, ry, 40, 4);
+
+        // Upper deck & Turquoise Shack
+        ctx.fillStyle = isNight ? '#182b3b' : '#5a4d3f';
+        ctx.fillRect(102, 94, 316, 10);
+        ctx.fillStyle = isNight ? '#5c3119' : '#cc6d3c';
+        ctx.fillRect(130, 102, 22, 18); ctx.fillRect(306, 102, 24, 20);
+        ctx.fillStyle = isNight ? '#114356' : '#35a9c0';
+        ctx.fillRect(154, 104, 202, 86);
+        ctx.fillStyle = isNight ? '#195c70' : '#7ae3ee';
+        ctx.fillRect(234, 104, 42, 74);
+        ctx.fillStyle = isNight ? '#ffbe55' : '#d89b52';
+        ctx.fillRect(182, 134, 34, 36); ctx.fillRect(286, 132, 46, 36);
+
+        // Tree Canopy Reflected Downward
+        ctx.fillStyle = isNight ? '#182430' : '#4a3d2e';
+        ctx.fillRect(272, 196, 14, 34);
+        const clusters = [
+          [252, 256, 72, 44, isNight ? '#0c353a' : '#3d7f2e'],
+          [322, 266, 66, 42, isNight ? '#0d3f44' : '#539837'],
+          [204, 274, 52, 36, isNight ? '#0f4748' : '#70b342'],
+          [284, 294, 74, 42, isNight ? '#0a2d33' : '#357029'],
+          [354, 286, 48, 32, isNight ? '#114a4c' : '#65aa3d'],
+        ];
+        clusters.forEach(([cx, cy, rx, ry, col]) => { ctx.fillStyle = col; this._blob(ctx, cx, cy, rx, ry); });
+
+        const blurred = document.createElement('canvas'); blurred.width = w; blurred.height = h;
+        const bCtx = blurred.getContext('2d');
+        if ('filter' in bCtx) bCtx.filter = 'blur(5.5px)';
+        bCtx.drawImage(raw, 0, 0);
+        if ('filter' in bCtx) bCtx.filter = 'none';
+        bCtx.globalCompositeOperation = 'destination-in';
+        const mask = bCtx.createLinearGradient(0, 0, 0, h);
+        mask.addColorStop(0, 'rgba(0,0,0,0.94)');
+        mask.addColorStop(0.55, 'rgba(0,0,0,0.68)');
+        mask.addColorStop(0.88, 'rgba(0,0,0,0.2)');
+        mask.addColorStop(1, 'rgba(0,0,0,0)');
+        bCtx.fillStyle = mask;
+        bCtx.fillRect(0, 0, w, h);
+        return blurred;
+      }
+
+      _blob(ctx, cx, cy, rx, ry) {
+        ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      }
+
+      _initLightStreaks() {
+        this._lightStreaks = [
+          { nx: 0.37, startOffset: 0.08, length: 0.64, baseWidth: 16, bands: 16, isTeal: false, intensity: 0.56, pulseSpeed: 1.9, speedBias: 0.2, phase: 0.4 },
+          { nx: 0.50, startOffset: 0.06, length: 0.58, baseWidth: 13, bands: 14, isTeal: false, intensity: 0.46, pulseSpeed: 2.3, speedBias: 0.5, phase: 1.7 },
+          { nx: 0.58, startOffset: 0.08, length: 0.68, baseWidth: 19, bands: 17, isTeal: false, intensity: 0.60, pulseSpeed: 1.7, speedBias: 0.1, phase: 2.8 },
+          { nx: 0.29, startOffset: 0.14, length: 0.52, baseWidth: 10, bands: 12, isTeal: true, intensity: 0.48, pulseSpeed: 2.6, speedBias: 0.7, phase: 0.9 },
+          { nx: 0.44, startOffset: 0.16, length: 0.50, baseWidth: 11, bands: 12, isTeal: true, intensity: 0.44, pulseSpeed: 2.1, speedBias: 0.4, phase: 3.5 },
+          { nx: 0.68, startOffset: 0.12, length: 0.54, baseWidth: 11, bands: 13, isTeal: true, intensity: 0.50, pulseSpeed: 2.4, speedBias: 0.6, phase: 4.9 },
+        ];
+      }
+
+      _initPools() {
+        const vw = this._width, vh = this._height;
+        for (let i = 0; i < 54; i++) {
+          this._dustMotes.push({
+            x: Math.random() * vw, y: Math.random() * vh,
+            vx: Math.random() * 9 - 3, vy: -(5 + Math.random() * 13),
+            size: 1.6 + Math.random() * 2.6, baseAlpha: 0.25 + Math.random() * 0.45,
+            bobFreq: 0.5 + Math.random() * 0.9, twinkleSpeed: 1.2 + Math.random() * 2.1,
+            phase: Math.random() * Math.PI * 2, depth: 0.4 + Math.random() * 1.1,
+          });
+        }
+        for (let i = 0; i < 44; i++) {
+          this._fireflies.push({
+            x: Math.random() * vw, y: Math.random() * vh,
+            angle: Math.random() * Math.PI * 2, speed: 14 + Math.random() * 20,
+            turnFreq: 0.6 + Math.random() * 0.9, turnBias: (Math.random() - 0.5) * 0.4,
+            radius: 2 + Math.random() * 2.3, baseAlpha: 0.55 + Math.random() * 0.42,
+            pulseSpeed: 1.4 + Math.random() * 2.3, phase: Math.random() * Math.PI * 2,
+            depth: 0.5 + Math.random() * 1.2, isTeal: i % 2 === 1,
+          });
+        }
+        for (let i = 0; i < 28; i++) {
+          this._shimmerLines.push({
+            x: Math.random() * vw, ny: 0.04 + Math.random() * 0.88,
+            vx: (Math.random() > 0.5 ? 1 : -1) * (4 + Math.random() * 9),
+            len: 26 + Math.random() * 82, thickness: 0.8 + Math.random() * 1.4,
+            alpha: 0.14 + Math.random() * 0.22, twinkleSpeed: 0.9 + Math.random() * 1.8,
+            phase: Math.random() * Math.PI * 2,
+          });
+        }
+      }
+
+      _lerpRgba(a, b, t) {
+        return `rgba(${Math.round(a[0] + (b[0] - a[0]) * t)},${Math.round(a[1] + (b[1] - a[1]) * t)},${Math.round(a[2] + (b[2] - a[2]) * t)},${+(a[3] + (b[3] - a[3]) * t).toFixed(3)})`;
+      }
+
+      _clamp(v, min, max) { return Math.min(Math.max(v, min), max); }
+    }
+
+    /**
+     * ==========================================================================
+     * 3. Scene3DController (Parallax, Drag-to-Rotate, Gyro, Idle Sway & Night)
+     * ==========================================================================
+     */
+    class Scene3DController {
+      constructor() {
+        this.sceneEl = document.getElementById('scene-3d');
+        this.viewportEl = document.getElementById('scene-viewport') || document.body;
+        this.cssRootEl = document.documentElement;
+        this.dayNightBtn = document.getElementById('day-night-btn');
+
+        this.config = {
+          baseYaw: -2.2, basePitch: 1.4,
+          parallaxYaw: 6, parallaxPitch: 4,
+          dragYaw: 16, dragPitch: 9,
+          idleTimeout: 1.8, reducedMotionScale: 0.25,
+          dragStiff: 150, dragDamp: 22,
+          retStiff: 38, retDamp: 9.5,
+        };
+
+        this.targetPx = 0; this.targetPy = 0; this.px = 0; this.py = 0;
+        this.rotY = this.config.baseYaw; this.rotX = this.config.basePitch;
+        this.velY = 0; this.velX = 0;
+        this.isDragging = false; this.activePointerId = null;
+        this.dragStartX = 0; this.dragStartY = 0;
+        this.dragOffsetY = 0; this.dragOffsetX = 0;
+        this.idleElapsed = 0; this.idlePhase = 0; this.idleBlend = 0;
+        this.driftX = 0; this.driftY = 0;
+        this.gyroBaseBeta = null; this.gyroBaseGamma = null;
+        this.isNight = false; this.nightFactor = 0;
+
+        this.motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+        this.prefersReducedMotion = this.motionQuery ? this.motionQuery.matches : false;
+
+        this.viewportEl.style.cursor = 'grab';
+        this._bindEvents();
+      }
+
+      _bindEvents() {
+        window.addEventListener('pointermove', (e) => this._onPointerMove(e), { passive: true });
+        window.addEventListener('pointerup', (e) => this._onPointerUp(e));
+        window.addEventListener('pointercancel', (e) => this._onPointerUp(e));
+        document.addEventListener('pointerleave', () => { if (!this.isDragging) { this.targetPx = 0; this.targetPy = 0; } });
+        this.viewportEl.addEventListener('pointerdown', (e) => this._onPointerDown(e));
+        window.addEventListener('touchmove', (e) => {
+          if (!e.touches || !e.touches.length) return;
+          const t = e.touches[0];
+          this.targetPx = this._clamp((t.clientX / (window.innerWidth || 1)) * 2 - 1, -1, 1);
+          this.targetPy = this._clamp((t.clientY / (window.innerHeight || 1)) * 2 - 1, -1, 1);
+          this.idleElapsed = 0;
+          document.body.classList.add('has-interacted');
+        }, { passive: true });
+
+        if (typeof window.DeviceOrientationEvent !== 'undefined' && typeof window.DeviceOrientationEvent.requestPermission !== 'function') {
+          window.addEventListener('deviceorientation', (e) => this._onGyro(e), { passive: true });
+        }
+
+        if (this.dayNightBtn) {
+          this.dayNightBtn.addEventListener('click', () => {
+            document.body.classList.add('has-interacted');
+            this.toggleNightMode();
+          });
+        }
+
+        window.addEventListener('keydown', (e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
+          if (e.key === 'n' || e.key === 'N') {
+            document.body.classList.add('has-interacted');
+            this.toggleNightMode();
+          }
+        });
+
+        if (this.motionQuery && this.motionQuery.addEventListener) {
+          this.motionQuery.addEventListener('change', (e) => { this.prefersReducedMotion = e.matches; });
+        }
+      }
+
+      _onPointerDown(e) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (e.target && e.target.closest('button, a')) return;
+        document.body.classList.add('has-interacted');
+        this.isDragging = true;
+        this.activePointerId = e.pointerId;
+        this.dragStartX = e.clientX;
+        this.dragStartY = e.clientY;
+        this.idleElapsed = 0;
+        this.viewportEl.style.cursor = 'grabbing';
+        try { this.viewportEl.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+
+      _onPointerMove(e) {
+        const w = window.innerWidth || 1, h = window.innerHeight || 1;
+        this.targetPx = this._clamp((e.clientX / w) * 2 - 1, -1, 1);
+        this.targetPy = this._clamp((e.clientY / h) * 2 - 1, -1, 1);
+        this.idleElapsed = 0;
+
+        if (this.isDragging && (this.activePointerId === null || e.pointerId === this.activePointerId)) {
+          const dx = (e.clientX - this.dragStartX) / Math.max(w * 0.42, 180);
+          const dy = (e.clientY - this.dragStartY) / Math.max(h * 0.42, 180);
+          this.dragOffsetY = this._clamp(dx * this.config.dragYaw, -this.config.dragYaw, this.config.dragYaw);
+          this.dragOffsetX = this._clamp(-dy * this.config.dragPitch, -this.config.dragPitch, this.config.dragPitch);
+        }
+      }
+
+      _onPointerUp(e) {
+        if (!this.isDragging) return;
+        this.isDragging = false;
+        this.activePointerId = null;
+        this.dragOffsetY = 0;
+        this.dragOffsetX = 0;
+        this.viewportEl.style.cursor = 'grab';
+        try { this.viewportEl.releasePointerCapture(e.pointerId); } catch (_) {}
+      }
+
+      _onGyro(e) {
+        if (this.isDragging || typeof e.beta !== 'number' || typeof e.gamma !== 'number') return;
+        if (this.gyroBaseBeta === null) { this.gyroBaseBeta = e.beta; this.gyroBaseGamma = e.gamma; }
+        this.targetPx = this._clamp((e.gamma - this.gyroBaseGamma) / 25, -1, 1);
+        this.targetPy = this._clamp((e.beta - this.gyroBaseBeta) / 25, -1, 1);
+      }
+
+      toggleNightMode() {
+        this.isNight = !this.isNight;
+        document.body.classList.toggle('night-mode', this.isNight);
+        if (this.dayNightBtn) {
+          this.dayNightBtn.setAttribute('aria-pressed', String(this.isNight));
+          this.dayNightBtn.setAttribute('aria-label', this.isNight ? 'Switch to Day Mode' : 'Switch to Night Mode');
+          const lbl = this.dayNightBtn.querySelector('.label');
+          if (lbl) lbl.textContent = this.isNight ? 'Day' : 'Night';
+        }
+      }
+
+      update(dt) {
+        const safeDt = this._clamp(dt, 0, 0.05);
+        const scale = this.prefersReducedMotion ? this.config.reducedMotionScale : 1;
+
+        const targetNight = this.isNight ? 1 : 0;
+        this.nightFactor += (targetNight - this.nightFactor) * (1 - Math.exp(-3.2 * safeDt));
+
+        if (!this.isDragging) this.idleElapsed += safeDt;
+        const shouldSway = !this.prefersReducedMotion && !this.isDragging && this.idleElapsed > this.config.idleTimeout;
+        this.idleBlend += ((shouldSway ? 1 : 0) - this.idleBlend) * (1 - Math.exp(-(shouldSway ? 1.4 : 6.5) * safeDt));
+
+        let swayY = 0, swayX = 0, swayPx = 0, swayPy = 0;
+        if (this.idleBlend > 0.001) {
+          this.idlePhase += safeDt;
+          const t = this.idlePhase;
+          swayY = Math.sin(t * 0.55) * 2.5 * this.idleBlend;
+          swayX = Math.sin(t * 1.1) * 1.3 * this.idleBlend;
+          this.driftX = Math.sin(t * 0.42) * 4 * this.idleBlend;
+          this.driftY = Math.cos(t * 0.65) * 3 * this.idleBlend;
+          swayPx = Math.sin(t * 0.55) * 0.25 * this.idleBlend;
+          swayPy = Math.sin(t * 1.1) * 0.2 * this.idleBlend;
+        } else {
+          this.driftX = 0; this.driftY = 0;
+        }
+
+        const pAlpha = 1 - Math.exp(-7.5 * safeDt);
+        this.px += (this._clamp((this.targetPx * (1 - this.idleBlend * 0.65) + swayPx) * scale, -1, 1) - this.px) * pAlpha;
+        this.py += (this._clamp((this.targetPy * (1 - this.idleBlend * 0.65) + swayPy) * scale, -1, 1) - this.py) * pAlpha;
+
+        const targetRotY = this.config.baseYaw + this.targetPx * this.config.parallaxYaw * scale * (1 - this.idleBlend * 0.65) + this.dragOffsetY * scale + swayY;
+        const targetRotX = this.config.basePitch - this.targetPy * this.config.parallaxPitch * scale * (1 - this.idleBlend * 0.65) + this.dragOffsetX * scale + swayX;
+
+        const k = this.isDragging ? this.config.dragStiff : this.config.retStiff;
+        const d = this.isDragging ? this.config.dragDamp : this.config.retDamp;
+        this.velY += ((targetRotY - this.rotY) * k - this.velY * d) * safeDt;
+        this.velX += ((targetRotX - this.rotX) * k - this.velX * d) * safeDt;
+        this.rotY += this.velY * safeDt;
+        this.rotX += this.velX * safeDt;
+
+        this.cssRootEl.style.setProperty('--mx', this.px.toFixed(4));
+        this.cssRootEl.style.setProperty('--my', this.py.toFixed(4));
+        if (this.sceneEl) {
+          this.sceneEl.style.transform =
+            `translate3d(${this.driftX.toFixed(2)}px, ${this.driftY.toFixed(2)}px, 0) ` +
+            `rotateX(${this.rotX.toFixed(3)}deg) rotateY(${this.rotY.toFixed(3)}deg)`;
+        }
+
+        return {
+          rotX: this.rotX, rotY: this.rotY,
+          isNight: this.isNight, nightFactor: this.nightFactor,
+          reducedMotion: this.prefersReducedMotion,
+        };
+      }
+
+      _clamp(v, min, max) { return Math.min(Math.max(v, min), max); }
+    }
+
+    // Master 60fps Loop
+    (function boot() {
+      const sceneEl = document.getElementById('scene-3d');
+      const controller = new Scene3DController();
+      const fxEngine = new WaterAndParticlesEngine('fx-canvas');
+      let last = performance.now();
+
+      function tick(now) {
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        const state = controller.update(dt);
+        fxEngine.render(now, { ...state, stageRect: sceneEl.getBoundingClientRect() });
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
